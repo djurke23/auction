@@ -35,7 +35,14 @@ test('cloud table survives separate requests, concurrent bids, retry and leave',
   const first = ok(await call(1, 1, { type: 'CREATE', name: 'Sam', code: '' }))
   code = first.lobby.code
   assert.match(code, /^[A-Z2-9]{6}$/)
-  assert.equal(ok(await call(2, 1, { type: 'JOIN', name: 'Mark', code })).lobby.me, 1)
+  // A joining browser has no assigned room until the first server response.
+  const join = await table(db, {
+    key: '2'.repeat(32),
+    seq: 1,
+    code: '',
+    action: { type: 'JOIN', name: 'Mark', code },
+  })
+  assert.equal(ok(join).lobby.me, 1)
   assert.ok('error' in (await call(3, 1)))
   await call(2, 2, { type: 'TOGGLE' })
   assert.ok(ok(await call(2, 2, { type: 'TOGGLE' })).lobby.members[1].ready)

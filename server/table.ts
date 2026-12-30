@@ -17,7 +17,10 @@ function newCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => alphabet[n % 32]).join('')
 }
 function frame(room: Room, code: string, me: number, now: number): Frame {
-  return { lobby: { code, me, host: room.host, members: room.members,config:room.config }, game: room.view(me, now) }
+  return {
+    lobby: { code, me, host: room.host, members: room.members, config: room.config },
+    game: room.view(me, now),
+  }
 }
 export async function table(db: DB, packet: Packet): Promise<Frame> {
   if (!packet || typeof packet !== 'object') return { error: 'Invalid request.' }
@@ -40,7 +43,7 @@ export async function table(db: DB, packet: Packet): Promise<Frame> {
   if (creating) {
     await db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(Date.now()).run()
     const room = new Room(),
-      seat = room.add(name,action.config),
+      seat = room.add(name, action.config),
       now = Date.now()
     const state = JSON.stringify({ players: [{ key, seat, seen: now, seq }], room: room.save() })
     for (let i = 0; i < 5; i++) {
@@ -53,7 +56,7 @@ export async function table(db: DB, packet: Packet): Promise<Frame> {
     }
     return { error: 'Please create another room.' }
   }
-  const code = packet.code
+  const code = joining ? action.code : packet.code
   const missing = { error: 'Room not found. Check the code and try again.' }
   if (typeof code !== 'string' || !/^[A-Z0-9]{6}$/.test(code)) return missing
   // Conditional writes serialize competing moves without relying on Worker affinity.
@@ -74,7 +77,7 @@ export async function table(db: DB, packet: Packet): Promise<Frame> {
     if (!me) {
       if (!joining) return { error: 'Your seat has expired. Rejoin from the lobby.' }
       try {
-        me = { key, seat: room.add(name,action.config), seen: now, seq }
+        me = { key, seat: room.add(name, action.config), seen: now, seq }
         players.push(me)
         dirty = true
       } catch (e) {

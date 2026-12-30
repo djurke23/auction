@@ -19,7 +19,7 @@ export function cloudTable(first: Request, receive: (data: Frame) => void): Conn
       method: 'POST',
       keepalive,
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code, key, seq, action }),
+      body: JSON.stringify({ code: action?.type === 'JOIN' ? action.code : code, key, seq, action }),
     }
   }
   async function poll() {
