@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState, type Dispatch } from 'react'
+import { Store, X, ShieldCheck, LockKeyhole, Eye, AlertTriangle } from 'lucide-react'
+import { money, result, type Action, type State } from './game'
+import { faces, tricks, loanAvailable, team, golden, sudden, tiers, hues } from './rules'
+import { names } from './bidders'
+import { ClipButton } from './Replay'
+import { audio } from './audio'
+import { Look } from './Profile'
+
+const label = (s: State, i: number) => (s.online?.names ?? names)[i]
+type Props = { s: State; send: Dispatch<Action> }
+export function Market({ s, send }: Props) {
+  const [target, choose] = useState(s.mode === 'Mystery Duo' ? 2 : 1)
+  const ref = useRef<HTMLDialogElement>(null)
+  const { over } = result(s)
+  const order = s.orders[0]
+  return (
+    <div className="after-lot">
+      {loanAvailable(s, 0) && !s.online?.ready[0] && (
+        <button className="loan" onClick={() => send({ type: 'LOAN' })}>
+          Borrow $500 · repay $850
+        </button>
+      )}
+      {!sudden(s) && !over && !s.online?.ready[0] && (
+        <button onClick={() => ref.current?.showModal()}>
+          <Store size={16} />
+          {order ? tricks[order.kind].name : 'Black market'}
+        </button>
+      )}
+      <ClipButton />
+      <dialog className="market" ref={ref}>
+        <div className="dialog">
+          <button className="close icon" onClick={() => ref.current?.close()} aria-label="Close market">
+            <X />
+          </button>
+          <h3>Black market</h3>
+          <p>
+            One trick for round {s.round + 1}. You have {money(s.cash[0])}. If short, pay 50% extra at the
+            end.{s.online ? ' ' + s.online.wait + 's left.' : ''}
+          </p>
+          <label>
+            Target{' '}
+            <select value={target} onChange={(e) => choose(+e.target.value)}>
+              {[1, 2, 3]
+                .filter((i) => !team(s, 0, i))
+                .map((i) => (
+                  <option value={i} key={i}>
+                    {label(s, i)}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {tricks.map((t, kind) => {
+            const Icon = [AlertTriangle, Eye, LockKeyhole, ShieldCheck][kind]
+            return (
+              <button
+                key={t.name}
+                className="trick"
+                disabled={!!order || over}
+                onClick={() => {
+                  send({ type: 'BUY', kind, target })
+                  ref.current?.close()
+                }}
+              >
+                <Icon />
+                <span>
+                  <b>{t.name}</b>
+                  <small>{t.description}</small>
+                </span>
+                <strong>
+                  {order?.kind === kind
+                    ? 'Bought'
+                    : s.cash[0] <= t.price
+                      ? money(Math.ceil(t.price * 1.5)) + ' debt'
+                      : money(t.price)}
+                </strong>
+              </button>
+            )
+          })}
+        </div>
+      </dialog>
+    </div>
+  )
+}
+export function TableFX({ s }: { s: State }) {
+  const r = s.reaction
+  const heavy = s.price >= 500
+  return (
+    <>
+      <div className="lot-tier" style={{ color: hues[s.tier] }}>
+        {golden(s) ? (
+          <>
+            <LockKeyhole size={14} />
+            Double or nothing
+          </>
+        ) : (
+          <>
+            {tiers[s.tier]}
+            {s.tier > 0 ? ' · +' + s.tier * 10 + '%' : ''}
+          </>
+        )}
+      </div>
+      <div className="shadow-table" aria-hidden="true">
+        {[1, 2, 3].map((i) => {
+          const leads = i === s.leader
+          const bluffs = s.chat.at(-1)?.seat === i
+          const nervous = (heavy && leads) || bluffs
+          return (
+            <div
+              key={i}
+              className={
+                'figure ' +
+                (leads ? 'lean ' : '') +
+                (nervous ? 'nervous ' : '') +
+                (s.passed[i] ? 'folded' : '')
+              }
+            >
+              <div className="coat" />
+              <Look value={s.looks[i]} />
+              <div className="hands" />
+              {nervous && <i />}
+            </div>
+          )
+        })}
+      </div>
+      {r && (
+        <div key={s.round + '-' + r.seat + '-' + r.id} className="emote">
+          {faces[r.face]}
+          <b>{label(s, r.seat)}</b>
+        </div>
+      )}
+    </>
+  )
+}
+export function useDrama(s: State, enabled: boolean) {
+  const last = useRef(0)
+  useEffect(() => {
+    if (!enabled || s.paused || s.phase !== 'BIDDING') return
+    const id = setInterval(
+      () => audio.play('heartbeat', 0.5 + s.price / 1800),
+      Math.max(290, 880 - s.price * 0.38),
+    )
+    return () => clearInterval(id)
+  }, [enabled, s.paused, s.phase, s.price])
+  useEffect(() => {
+    if (
+      !enabled ||
+      audio.muted ||
+      !audio.volume ||
+      !window.speechSynthesis ||
+      !window.SpeechSynthesisUtterance ||
+      s.paused
+    )
+      return
+    let line = ''
+    if (s.phase === 'BIDDING' && s.leader !== null && performance.now() - last.current > 1900) {
+      last.current = performance.now()
+      line = label(s, s.leader) + ' at ' + s.price + ' dollars!'
+    }
+    if (s.phase === 'REVEAL' && s.opened) {
+      const { net, boom } = result(s)
+      line =
+        s.leader === null
+          ? 'No sale.'
+          : boom
+            ? 'Boom! Out of the auction.'
+            : net < 0
+              ? label(s, s.leader) + ' lost ' + Math.abs(net) + ' dollars. Ouch!'
+              : net === 0
+                ? 'Break even.'
+                : 'A steal for ' + label(s, s.leader) + '!'
+    }
+    if (!line) return
+    const phrase = new SpeechSynthesisUtterance(line)
+    const voice = window.speechSynthesis
+      .getVoices()
+      .find((v) => v.lang.startsWith('en') && /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name))
+    if (voice) phrase.voice = voice
+    phrase.lang = voice?.lang ?? 'en-US'
+    phrase.pitch = 0.9
+    phrase.rate = 1.1
+    phrase.volume = audio.volume
+    const t = setTimeout(() => window.speechSynthesis.speak(phrase), s.opened ? 510 : 20)
+    return () => {
+      clearTimeout(t)
+      window.speechSynthesis.cancel()
+    }
+  }, [s.price, s.leader, s.phase, s.opened, s.paused, enabled])
+}

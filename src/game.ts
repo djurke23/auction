@@ -1,0 +1,275 @@
+import {
+  sudden,
+  golden,
+  team,
+  floor,
+  minPrice,
+  balance,
+  borrow,
+  buy,
+  newLot,
+  defaults,
+  type Order,
+  type Mode,
+  type Venue,
+  type Settings,
+} from './rules'
+import { items, type Item } from './items'
+import { localBidder, type Clue, type Message, type Bidder } from './bidders'
+
+export type Tool = 'Flashlight' | 'X-Ray Strip' | 'Stethoscope'
+export const tools: Tool[] = ['Flashlight', 'X-Ray Strip', 'Stethoscope']
+export const money = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-US')
+export const pad = (n: number) => String(n).padStart(2, '0')
+export type Phase = 'MENU' | 'INSPECT' | 'BIDDING' | 'REVEAL' | 'GAME_OVER'
+export type Deal = { index: number; clues: Clue[]; chat: Message[]; order: number[] }
+export type Online = {
+  names: string[]
+  seats: number[]
+  ready: boolean[]
+  wait: number
+  icon?: string
+  signal?: string
+  reading?: Pick<Item, 'soundClue' | 'weight'>
+}
+export type State = Deal & {
+  online?: Online
+  mode: Mode
+  venue: Venue
+  looks: number[]
+  match: string
+  tier: number
+  strikes: number[]
+  elimination: number[]
+  debt: number[]
+  insured: boolean[]
+  faked: boolean[]
+  orders: (Order | null)[]
+  spies: ({ seat: number; clue: Clue } | null)[]
+  reaction?: { seat: number; face: number; id: number }
+  phase: Phase
+  round: number
+  previous: number[]
+  cash: number[]
+  leader: number | null
+  passed: boolean[]
+  tool: Tool | null
+  time: number
+  elapsed: number
+  nextBot: number
+  turn: number
+  price: number
+  opened: boolean
+  sinceRaise: number
+  paused: boolean
+}
+export type Action =
+  | { type: 'CONFIG'; config: Settings }
+  | { type: 'BUY'; kind: number; target: number }
+  | { type: 'LOAN' }
+  | { type: 'REACT'; face: number }
+  | { type: 'READY' | 'START' | 'PASS' | 'NEXT_END' | 'PAUSE' | 'RESUME' }
+  | { type: 'USE'; tool: Tool }
+  | { type: 'BID'; amount: number }
+  | { type: 'TICK'; ms: number; r: number }
+  | { type: 'NEXT' | 'RESTART' | 'HOME'; deal: Deal }
+function shuffle<T>(a: T[]) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+export function deal(used: number[] = [], bots: Bidder = localBidder): Deal {
+  const available = items.map((_, i) => i).filter((i) => !used.includes(i))
+  const index = shuffle(available)[0] ?? Math.floor(Math.random() * items.length)
+  const item = items[index]
+  const choices: Clue[] = [
+    { kind: 'Audio', value: item.soundClue },
+    { kind: 'Scent', value: item.smellOrVibeClue },
+    { kind: 'Shadow', value: item.shadowSilhouette },
+  ]
+  const clues = shuffle([...choices, choices[Math.floor(Math.random() * 3)]])
+  const order = shuffle([1, 2, 3])
+  return {
+    index,
+    clues,
+    order,
+    chat: order.map((seat) => ({ seat, text: bots.speak(seat, clues[seat], Math.random()) })),
+  }
+}
+export function initial(d: Deal, prev?: State, config: Settings = defaults): State {
+  const n = Math.random()
+  const tier = n < 0.42 ? 0 : n < 0.7 ? 1 : n < 0.86 ? 2 : n < 0.96 ? 3 : 4
+  const lot = newLot(
+    {
+      mode: prev?.mode ?? config.mode,
+      venue: prev?.venue ?? config.venue,
+      looks: prev?.looks ?? [config.look, 1, 2, 3],
+      tier,
+      match: prev?.match ?? Math.random().toString(36).slice(2),
+      strikes: prev?.strikes ?? [0, 0, 0, 0],
+      elimination: prev?.elimination ?? [0, 0, 0, 0],
+      debt: prev?.debt ?? [0, 0, 0, 0],
+      insured: [false, false, false, false],
+      faked: [false, false, false, false],
+      orders: [null, null, null, null],
+      spies: [null, null, null, null],
+      ...d,
+      phase: prev ? 'INSPECT' : 'MENU',
+      round: (prev?.round ?? 0) + 1,
+      previous: [...(prev?.previous ?? []).slice(1 - items.length), d.index],
+      cash: prev?.cash ?? [1000, 1000, 1000, 1000],
+      leader: null,
+      passed: [false, false, false, false],
+      price: 100,
+      tool: null,
+      time: 10000,
+      elapsed: 0,
+      turn: 0,
+      nextBot: 1350,
+      opened: false,
+      sinceRaise: 0,
+      paused: false,
+    },
+    prev,
+  )
+  if (golden(lot) || lot.faked.some(Boolean))
+    lot.chat = lot.order.map((seat) => ({
+      seat,
+      text: localBidder.speak(seat, lot.clues[seat], Math.random()),
+    }))
+  return lot
+}
+export function result(s: State) {
+  const base = items[s.index],
+    sold = s.leader !== null
+  const actualValue = golden(s)
+    ? base.actualValue > 0
+      ? s.price * 2
+      : 0
+    : Math.round(base.actualValue > 0 ? base.actualValue * (1 + s.tier * 0.1) : base.actualValue)
+  const item = { ...base, actualValue }
+  const loss = sold ? actualValue - s.price : 0
+  const covered =
+    sold && s.insured.some((yes, i) => yes && team(s, i, s.leader)) && loss < 0 && !item.explodes
+  const net = covered ? Math.ceil(loss / 2) : loss
+  const boom = sold && item.explodes
+  const badge = !sold
+    ? 'UNSOLD'
+    : boom
+      ? 'BOOM'
+      : net >= 500
+        ? 'JACKPOT'
+        : net > 0
+          ? 'CLUTCH STEAL'
+          : net === 0
+            ? 'BREAK EVEN'
+            : net <= -300
+              ? 'SCAMMED'
+              : 'BUST'
+  return {
+    item,
+    net,
+    boom,
+    badge: covered ? 'INSURED' : badge,
+    over: sudden(s)
+      ? s.strikes.filter((v) => v < 2).length <= 1
+      : s.round === 5 || boom || s.cash.some((n) => n <= 0),
+  }
+}
+export function bid(s: State, seat: number, amount: number): State {
+  if (
+    s.phase !== 'BIDDING' ||
+    s.passed[seat] ||
+    team(s, seat, s.leader) ||
+    amount > balance(s, seat) ||
+    amount < minPrice(s, seat) ||
+    !Number.isSafeInteger(amount)
+  )
+    return s
+  if (s.leader !== null && amount - s.price < 50 && (amount === s.price || amount !== s.cash[seat])) return s
+  return { ...s, price: amount, leader: seat, time: Math.min(10000, s.time + 1200), sinceRaise: 0 }
+}
+export function tick(s: State, ms: number, r: number, bots: Bidder): State {
+  const elapsed = s.elapsed + ms
+  if (s.phase === 'REVEAL' && !s.opened) {
+    if (elapsed < 1500) return { ...s, elapsed }
+    const { net, boom } = result(s)
+    const strikes = s.strikes.map((n, i) =>
+      sudden(s) && i === s.leader ? (boom ? 2 : n + Number(net < 0)) : n,
+    )
+    return {
+      ...s,
+      elapsed,
+      opened: true,
+      strikes,
+      elimination: s.elimination.map((r, i) => r || (strikes[i] >= 2 ? s.round : 0)),
+      cash: s.cash.map((n, i) => (!sudden(s) && team(s, i, s.leader) ? n + net : n)),
+    }
+  }
+  if (s.phase !== 'BIDDING') return s
+  let t = { ...s, time: Math.max(0, s.time - ms), elapsed, sinceRaise: s.sinceRaise + ms }
+  if (t.time <= 0) {
+    if (sudden(t) && t.leader === null) {
+      const live = [0, 1, 2, 3].filter((i) => t.strikes[i] < 2)
+      t.leader = live[(t.round - 1) % live.length]
+      t.passed = t.passed.map((v, i) => i !== t.leader && v)
+    }
+    return { ...t, phase: 'REVEAL', elapsed: 0 }
+  }
+  if (t.order.length && elapsed >= t.nextBot && t.sinceRaise >= 850) {
+    const seat = t.order[t.turn % t.order.length]
+    t.turn++
+    t.nextBot = elapsed + (!t.passed[seat] && !team(t, seat, t.leader) ? 1250 + r * 800 : 320)
+    if (!t.passed[seat] && !team(t, seat, t.leader)) {
+      const { raise, line } = bots.decide(
+        { seat, cash: balance(t, seat), price: minPrice(t, seat), leader: t.leader, time: t.time },
+        t.clues[seat],
+        r,
+      )
+      if (line) t.chat = [...t.chat.slice(-2), { seat, text: line }]
+      if (raise) t = bid(t, seat, raise)
+      else t.passed = t.passed.map((p, i) => i === seat || p)
+    }
+  }
+  if (t.passed.every((p, i) => p || team(t, i, t.leader))) t.time = Math.min(t.time, 2600)
+  return t
+}
+export function reducer(s: State, a: Action): State {
+  if (a.type === 'CONFIG' && s.phase === 'MENU')
+    return { ...s, mode: a.config.mode, venue: a.config.venue, looks: [a.config.look, 1, 2, 3] }
+  if (a.type === 'HOME') return initial(a.deal)
+  if (a.type === 'RESTART')
+    return {
+      ...initial(a.deal, undefined, { mode: s.mode, venue: s.venue, look: s.looks[0] }),
+      phase: 'INSPECT',
+    }
+  if (a.type === 'RESUME') return { ...s, paused: false }
+  if (a.type === 'BUY') return buy(s, 0, a)
+  if (a.type === 'LOAN') return borrow(s, 0)
+  if (a.type === 'REACT') return { ...s, reaction: { seat: 0, face: a.face, id: (s.reaction?.id ?? 0) + 1 } }
+  if (s.paused) return s
+  switch (a.type) {
+    case 'PAUSE':
+      return { ...s, paused: true }
+    case 'CONFIG':
+      return s
+    case 'READY':
+      return s.phase === 'MENU' ? { ...s, phase: 'INSPECT' } : s
+    case 'USE':
+      return !s.tool && !s.passed[0] && ['INSPECT', 'BIDDING'].includes(s.phase) ? { ...s, tool: a.tool } : s
+    case 'START':
+      return s.phase === 'INSPECT' ? { ...s, phase: 'BIDDING' } : s
+    case 'BID':
+      return bid(s, 0, a.amount)
+    case 'PASS':
+      return s.phase === 'BIDDING' && s.leader !== 0 ? { ...s, passed: [true, ...s.passed.slice(1)] } : s
+    case 'TICK':
+      return tick(s, a.ms, a.r, localBidder)
+    case 'NEXT':
+      return s.opened && !result(s).over ? initial(a.deal, s) : s
+    case 'NEXT_END':
+      return s.opened && result(s).over ? { ...s, phase: 'GAME_OVER' } : s
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+hosted/
+ios/Auction/Silent-Auction.html
+xcuserdata/
+*.xcuserstate
+.DS_Store
+/*preview.png
