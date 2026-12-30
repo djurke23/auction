@@ -15,12 +15,21 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
+import { PlayerBar, type useAccount } from './Account'
 import { Art, Equipment } from './Equipment'
 import { money, tools } from './game'
 import { audio } from './audio'
 
 export type Panel =
-  'Bidder Club' | 'Multiplayer' | 'How to play' | 'Settings' | 'About' | '3D Collection' | 'Leave auction?'
+  | 'Account'
+  | 'Leaderboard'
+  | 'Bidder Club'
+  | 'Multiplayer'
+  | 'How to play'
+  | 'Settings'
+  | 'About'
+  | '3D Collection'
+  | 'Leave auction?'
 
 function Title() {
   return (
@@ -85,11 +94,15 @@ function Title() {
 }
 
 export function Menu({
+  account,
+  blocked,
   play,
   show,
   muted,
   toggle,
 }: {
+  account: ReturnType<typeof useAccount>
+  blocked: boolean
   play: () => void
   show: (m: Panel) => void
   muted: boolean
@@ -117,6 +130,7 @@ export function Menu({
           />
         ))}
       </div>
+      <PlayerBar account={account} show={show} />
       <div className="lobby-utilities">
         <button className="icon" aria-label={muted ? 'Unmute' : 'Mute'} onClick={toggle}>
           {muted ? <VolumeX /> : <Volume2 />}
@@ -143,12 +157,12 @@ export function Menu({
           <span />
         </div>
         <div className="lobby-options">
-          <button className="primary launch" onClick={play}>
+          <button className="primary launch" disabled={blocked} onClick={play}>
             <Play fill="currentColor" />
-            Play
+            {blocked ? 'Connecting…' : 'Play'}
             <ChevronsRight />
           </button>
-          <button className="option friends" onClick={() => show('Multiplayer')}>
+          <button className="option friends" disabled={blocked} onClick={() => show('Multiplayer')}>
             <Users /> Multiplayer <span>2–4</span>
             <ChevronRight />
           </button>

@@ -12,7 +12,14 @@ export type Lobby = {
 }
 export type Frame = { lobby: Lobby; game: State | null } | { error: string }
 export type Request =
-  | { type: 'CREATE' | 'JOIN'; name: string; code: string; config?: Settings }
+  | {
+      type: 'CREATE' | 'JOIN'
+      name: string
+      code: string
+      config?: Settings
+      solo?: boolean
+      ranked?: boolean
+    }
   | { type: 'TOGGLE' | 'BEGIN' }
   | ({ round: number } & (
       | { type: 'PASS' | 'START' | 'NEXT' | 'NEXT_END' | 'RESTART' }

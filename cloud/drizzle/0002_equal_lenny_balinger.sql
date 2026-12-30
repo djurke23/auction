@@ -1,0 +1,1 @@
+ALTER TABLE `bidders` ADD `active` text;

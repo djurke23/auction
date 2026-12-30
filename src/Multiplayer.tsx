@@ -20,7 +20,7 @@ import type { reducer } from './game'
 
 export const inviteCode = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? ''
 type Snapshot = Extract<Frame, { lobby: unknown }>
-export function useRoom() {
+export function useRoom(handle?: string) {
   const [frame, update] = useState<Snapshot | null>(null)
   const [error, fail] = useState('')
   const [connecting, pending] = useState(false)
@@ -42,7 +42,7 @@ export function useRoom() {
   function post(request: Request) {
     connection.current?.send(request)
   }
-  function connect(name: string, code?: string, config = readSetup()) {
+  function connect(name: string, code?: string, config = readSetup(), solo = false) {
     leave()
     pending(true)
     function receive(data: Frame) {
@@ -55,7 +55,14 @@ export function useRoom() {
       }
       update(data)
     }
-    const first: Request = { type: code ? 'JOIN' : 'CREATE', name, code: code ?? '', config }
+    const first: Request = {
+      type: code ? 'JOIN' : 'CREATE',
+      name: handle ?? name,
+      code: code ?? '',
+      config,
+      solo,
+      ranked: !!handle,
+    }
     const channel = import.meta.env.VITE_TABLE_API ? cloudTable(first, receive) : socketTable(first, receive)
     connection.current = channel
   }
@@ -81,7 +88,7 @@ export function useRoom() {
         post({ type: action.type, round: game.round })
     }
   }
-  return { frame, connecting, error, connect, post, leave, send }
+  return { handle, frame, connecting, error, connect, post, leave, send }
 }
 
 function socketTable(first: Request, receive: (data: Frame) => void): Connection {
@@ -196,7 +203,7 @@ export function Multiplayer({
         onSubmit={(e) => {
           e.preventDefault()
           try {
-            localStorage.setItem('auction.nickname', name.trim())
+            if (!room.handle) localStorage.setItem('auction.nickname', name.trim())
           } catch {}
           room.connect(name.trim(), joining ? code : undefined, config)
         }}
@@ -228,12 +235,13 @@ export function Multiplayer({
         <label>
           Bidder name
           <input
-            autoFocus
+            autoFocus={!room.handle}
+            readOnly={!!room.handle}
             required
             maxLength={12}
             autoComplete="nickname"
             placeholder="Your name"
-            value={name}
+            value={room.handle ?? name}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
@@ -271,7 +279,7 @@ export function Multiplayer({
         )}
         <button
           className="primary w-full"
-          disabled={room.connecting || !name.trim() || (joining && code.length !== 6)}
+          disabled={room.connecting || !(room.handle ?? name.trim()) || (joining && code.length !== 6)}
         >
           {room.connecting ? 'Connecting…' : joining ? 'Join room' : 'Create room'}
           <Radio size={20} />

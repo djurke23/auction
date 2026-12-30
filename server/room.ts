@@ -101,6 +101,9 @@ export class Room {
     this.resetVotes()
     this.deadline = now + 25000
   }
+  startSolo(now: number) {
+    if (this.members.length === 1 && !this.game && this.config.mode !== 'Mystery Duo') this.round(now)
+  }
   private checkReady(now: number) {
     const s = this.game
     if (!s || (now < this.deadline && !this.members.every((m) => m.ready))) return

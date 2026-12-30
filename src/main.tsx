@@ -47,6 +47,8 @@ import './style.css'
 import './menu.css'
 import './online.css'
 import './expansion.css'
+import { AccountPanel, Leaderboard, useAccount } from './Account'
+import type { Bidder } from './ranking'
 import { Market, TableFX, useDrama } from './Drama'
 import { DuoVoice } from './DuoVoice'
 import { award, Club, Look, Progress, readSetup, save } from './Profile'
@@ -490,7 +492,7 @@ function Secrets({ s }: { s: State }) {
     </section>
   )
 }
-function End({ s, send }: { s: State; send: Send }) {
+function End({ s, send, profile }: { s: State; send: Send; profile: Bidder | null }) {
   const { boom } = result(s)
   const order = standings(s)
   const tie = score(s, order[0]) === score(s, order[1])
@@ -539,7 +541,7 @@ function End({ s, send }: { s: State; send: Send }) {
             </strong>
           </div>
         ))}
-        <Progress />
+        <Progress profile={profile} />
         <ClipButton />
         <button
           autoFocus
@@ -565,13 +567,16 @@ function setting(name: string) {
 }
 function App() {
   const [solo, local] = useReducer(reducer, undefined, () => initial(deal()))
-  const room = useRoom()
-  const [config, configure] = useState(readSetup)
+  const account = useAccount()
+  const { profile } = account
+  const room = useRoom(profile?.handle)
+  const [setup, configure] = useState(readSetup)
+  const config = profile ? { ...setup, look: profile.look } : setup
   const [announce, talk] = useState(() => setting('announce') !== 'false')
   useEffect(() => {
-    save('setup', config)
+    save('setup', setup)
     save('announce', announce)
-  }, [config, announce])
+  }, [setup, announce])
   const [tour, guide] = useState(-1)
   const [seen, setSeen] = useState(() => setting('tour') === 'true')
   function finishTour() {
@@ -587,7 +592,11 @@ function App() {
   const menu = s.phase === 'MENU'
   const [invite, setInvite] = useState(inviteCode)
   const [panel, setModal] = useState<Panel | null>(
-    inviteCode || new URLSearchParams(location.search).has('multiplayer') ? 'Multiplayer' : null,
+    new URLSearchParams(location.search).has('account')
+      ? 'Account'
+      : inviteCode || new URLSearchParams(location.search).has('multiplayer')
+        ? 'Multiplayer'
+        : null,
   )
   const modal =
     room.error || (!live && room.frame) ? 'Multiplayer' : live && panel === 'Multiplayer' ? null : panel
@@ -627,15 +636,38 @@ function App() {
   useReplay(s)
   useDrama(s, announce && !muted && tour < 0 && volume > 0)
   useEffect(() => {
-    award(s)
+    if (profile && live) {
+      if (s.opened) void account.request('me', {}, true)
+    } else if (!profile) award(s)
   }, [s.match, s.round, s.opened, s.phase])
+  useEffect(() => {
+    if (!menu || room.frame || room.connecting || account.busy) return
+    const refresh = () => {
+      if (!document.hidden) void account.request('me', {}, true)
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [menu, !!room.frame, room.connecting, account.busy])
   const lastPhase = useRef(s.phase)
   const dialog = useRef<HTMLDialogElement>(null)
-  function play(replay = false) {
-    if (!seen || replay) guide(0)
+  function startRanked() {
+    if (!profile) return
+    local({ type: 'HOME', deal: deal() })
+    room.connect(profile.handle, undefined, config, true)
+  }
+  function play(replay = false, skipTour = false) {
     if (modal) show(null)
-    local({ type: 'CONFIG', config })
-    send({ type: 'READY' })
+    const teach = (!seen || replay) && !skipTour
+    if (teach) guide(0)
+    if (profile && !teach) startRanked()
+    else {
+      local({ type: 'CONFIG', config })
+      local({ type: 'READY' })
+    }
     audio.play('metal', 0.55)
   }
   function home() {
@@ -689,6 +721,10 @@ function App() {
     else dialog.current?.close()
   }, [modal])
   function show(m: typeof modal) {
+    if (modal === 'Account' && (invite || new URLSearchParams(location.search).has('account'))) {
+      history.replaceState(null, '', invite ? '/?room=' + encodeURIComponent(invite) : '/')
+      if (!m && invite) m = 'Multiplayer'
+    }
     if (modal === 'Multiplayer' && !m) {
       room.leave()
       setInvite('')
@@ -712,7 +748,14 @@ function App() {
       }}
     >
       {menu ? (
-        <Menu play={() => play()} show={show} muted={muted} toggle={() => mute(!muted)} />
+        <Menu
+          account={account}
+          blocked={account.busy || room.connecting}
+          play={() => play()}
+          show={show}
+          muted={muted}
+          toggle={() => mute(!muted)}
+        />
       ) : (
         <>
           <header inert={s.phase === 'GAME_OVER'}>
@@ -848,10 +891,20 @@ function App() {
             )}
           </footer>
           {s.opened && !reduce && s.phase !== 'GAME_OVER' && <Burst boom={boom} win={net > 0} />}
-          {s.phase === 'GAME_OVER' && <End s={s} send={send} />}
+          {s.phase === 'GAME_OVER' && <End s={s} send={send} profile={profile} />}
         </>
       )}
-      {tour >= 0 && <Tour volume={muted ? 0 : volume} step={tour} move={guide} finish={finishTour} />}
+      {tour >= 0 && (
+        <Tour
+          volume={muted ? 0 : volume}
+          step={tour}
+          move={guide}
+          finish={() => {
+            finishTour()
+            startRanked()
+          }}
+        />
+      )}
       <dialog
         aria-label={modal ?? undefined}
         ref={dialog}
@@ -869,10 +922,44 @@ function App() {
           </button>
           <h3>{modal === 'Multiplayer' && room.frame ? 'Room lobby' : modal}</h3>
           {live && <p className="network-warning">Live room · The clock keeps running.</p>}
-          {modal === 'Bidder Club' ? (
-            <Club config={config} change={configure} done={() => show(null)} />
+          {modal === 'Account' ? (
+            <AccountPanel account={account} look={config.look} show={show} />
+          ) : modal === 'Leaderboard' ? (
+            <Leaderboard profile={profile} show={show} />
+          ) : modal === 'Bidder Club' ? (
+            <Club
+              config={config}
+              profile={profile}
+              busy={account.busy}
+              error={account.error}
+              account={import.meta.env.VITE_TABLE_API ? () => show('Account') : undefined}
+              change={(next) => {
+                if (!profile) configure(next)
+                else if (next.look !== profile.look)
+                  void account.request('look', { look: next.look, handle: profile.handle })
+                else configure({ ...next, look: setup.look })
+              }}
+              done={() => show(null)}
+            />
           ) : modal === 'Multiplayer' ? (
-            <Multiplayer room={room} invite={invite} close={() => show(null)} portrait={portrait} />
+            account.busy ? (
+              <p>Connecting…</p>
+            ) : (
+              <>
+                {invite && !room.frame && !room.connecting && !profile && import.meta.env.VITE_TABLE_API && (
+                  <button
+                    className="club-online w-full"
+                    onClick={() => {
+                      room.leave()
+                      show('Account')
+                    }}
+                  >
+                    Sign in to earn ranked XP
+                  </button>
+                )}
+                <Multiplayer room={room} invite={invite} close={() => show(null)} portrait={portrait} />
+              </>
+            )
           ) : modal === 'How to play' ? (
             <>
               <Tutorial
@@ -881,9 +968,7 @@ function App() {
                   menu
                     ? () => {
                         finishTour()
-                        show(null)
-                        local({ type: 'CONFIG', config })
-                        local({ type: 'READY' })
+                        play(false, true)
                       }
                     : () => show(null)
                 }

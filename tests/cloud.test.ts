@@ -1,30 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
-import { readFileSync } from 'node:fs'
-import { table, type DB } from '../server/table'
+import { memory } from './database'
+import { table } from '../server/table'
 import type { Frame, Request as Move } from '../src/protocol'
 test('cloud table survives separate requests, concurrent bids, retry and leave', async () => {
-  const sql = new DatabaseSync(':memory:')
-  sql.exec(readFileSync(new URL('../cloud/drizzle/0000_sudden_mystique.sql', import.meta.url), 'utf8'))
-  const db: DB = {
-    prepare(query) {
-      const stmt = sql.prepare(query)
-      let params: (number | string)[] = []
-      return {
-        bind(...args) {
-          params = args
-          return this
-        },
-        async run() {
-          return { meta: { changes: Number(stmt.run(...params).changes) } }
-        },
-        async first() {
-          return stmt.get(...params) as { state: string; revision: number } | null
-        },
-      }
-    },
-  }
+  const { db, sql } = memory()
   let code = ''
   const call = async (n: number, seq: number, action?: Move | { type: 'LEAVE' }) =>
     table(db, { key: String(n).repeat(32), code, seq, action })

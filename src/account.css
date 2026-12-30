@@ -1,0 +1,362 @@
+.player-bar,
+.player-bar button,
+.account-card,
+.account-card span,
+.account-links,
+.account-links button,
+.ladder-controls,
+.ladder-controls > div,
+.ladder-caption,
+.ladder-row,
+.ladder-row button,
+.account summary,
+.account a.primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.player-bar {
+  position: absolute;
+  z-index: 2;
+  top: 3.4vh;
+  right: calc(3vw + 110px);
+  gap: 8px;
+}
+.player-bar button,
+.club-online,
+.account-links button,
+.ladder-controls button,
+.ladder-controls select {
+  border: 1px solid #ecbe7c66;
+  color: #ffebcd;
+  background: linear-gradient(120deg, #211e1cee, #0a0e18ed);
+  border-radius: 9px;
+  font: 700 16px var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  justify-content: center;
+}
+.player-bar button {
+  height: 46px;
+  box-shadow: 0 3px 14px #0006;
+  padding: 0 14px;
+  backdrop-filter: blur(8px);
+}
+.player-bar .player-id {
+  text-align: left;
+  padding: 0 12px;
+}
+.player-bar button svg,
+.club-online,
+.account summary,
+.ladder-row button[aria-pressed='true'] {
+  color: var(--gold);
+}
+.player-bar .player-id span {
+  display: grid;
+  line-height: 1.05;
+}
+.player-bar small {
+  font: 600 12px Barlow;
+  text-transform: none;
+  color: #e4c49b;
+  letter-spacing: 0;
+}
+.player-bar .avatar {
+  width: 32px;
+}
+.player-bar button:hover,
+.account-links button:hover,
+.club-online:hover,
+.ladder-controls button:hover {
+  background: #392b19;
+  border-color: var(--gold);
+}
+.club-online {
+  padding: 7px 0;
+}
+.account-card {
+  padding: 14px;
+  margin: 0 0 16px;
+  border-radius: 12px;
+  background: linear-gradient(112deg, #503319, #211c17 70%);
+  border: 1px solid #f6c48040;
+  gap: 14px;
+}
+.account-card .avatar {
+  width: 58px;
+  border-color: #ffc468ad;
+}
+.account-card strong {
+  font: 800 25px var(--display);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+.account-card > div {
+  min-width: 0;
+}
+.account-card b {
+  margin-left: auto;
+  color: var(--gold);
+  font: 700 18px var(--display);
+}
+.account-card span,
+.account details {
+  font-size: 15px;
+  color: #efdcbb;
+}
+.account-card span {
+  gap: 6px;
+}
+.account summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 12px 0;
+}
+.account details {
+  margin-top: 20px;
+  border-top: 1px solid var(--edge);
+}
+.account a.primary {
+  justify-content: center;
+  text-decoration: none;
+}
+.account-links {
+  margin-top: 16px;
+}
+.account-links button {
+  flex: 1;
+  padding: 12px 2px;
+  gap: 6px;
+}
+.account .device-code {
+  display: block;
+  background: #090a0c;
+  padding: 12px 3px;
+  text-align: center;
+  color: var(--gold);
+  font: 700 clamp(14px, 4vw, 20px) monospace;
+  border-radius: 8px;
+}
+.sync-error {
+  color: #ffb49b;
+  margin: 10px 0;
+  font-size: 15px;
+}
+.sync-error button {
+  text-decoration: underline;
+}
+.dialog:has(.leaderboard) {
+  width: min(94vw, 550px);
+  padding: clamp(16px, 3vw, 29px);
+}
+.leaderboard .switcher {
+  margin: 14px 0;
+}
+.ladder-controls {
+  gap: 7px;
+}
+.ladder-controls > div {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.ladder-controls > div svg {
+  position: absolute;
+  left: 11px;
+  color: #cbbda9;
+}
+.ladder-controls > div input[type='search'] {
+  padding: 8px 6px 8px 34px;
+  height: 42px;
+  font-size: 16px;
+}
+.ladder-controls button,
+.ladder-controls select {
+  height: 42px;
+  padding: 0 10px;
+  cursor: pointer;
+  background-color: #161313;
+}
+.ladder-controls button {
+  width: 42px;
+}
+.ladder-caption {
+  justify-content: space-between;
+  margin: 20px 0 9px;
+  color: #edc784;
+  font: 700 14px var(--display);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ladder-list {
+  max-height: clamp(130px, 40dvh, 460px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ladder-row {
+  border-bottom: 1px solid #ffffff15;
+  gap: 11px;
+  min-height: 66px;
+  padding: 8px 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ladder-row > .avatar {
+  width: 39px;
+}
+.ladder-row > b,
+.ladder-row > span,
+.ladder-row button {
+  width: 40px;
+  text-align: center;
+  justify-content: center;
+  font: 700 18px var(--display);
+  color: #c3bdb6;
+}
+.ladder-row button {
+  height: 40px;
+  border-radius: 8px;
+}
+.ladder-row button:hover {
+  background: #ffffff10;
+  color: var(--gold);
+}
+.ladder-row[data-place='1'] > b,
+.ladder-row.self > span,
+.ladder-row .ladder-value strong {
+  color: #ffd078;
+}
+.ladder-row[data-place='2'] > b {
+  color: #d2e6ff;
+}
+.ladder-row[data-place='3'] > b {
+  color: #e99a60;
+}
+.ladder-row > div:not(.avatar) {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.ladder-row strong {
+  font: 700 19px var(--display);
+  overflow-wrap: anywhere;
+}
+.ladder-row small {
+  font-size: 13px;
+  color: #cfc6bd;
+}
+.ladder-row .ladder-value {
+  margin-left: auto;
+  text-align: right;
+  flex-shrink: 0;
+}
+.ladder-row.self {
+  background: linear-gradient(120deg, #6c471b70, #241e17);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #fdb65169;
+}
+.ladder-empty {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 9px;
+  padding: clamp(16px, 4vh, 36px) 10px;
+  color: #d4cdc1;
+}
+.ladder-empty svg,
+.ladder-empty b {
+  color: #efbd63;
+}
+.ladder-empty b {
+  font: 700 22px var(--display);
+}
+.dialog .leaderboard p {
+  text-align: center;
+  font-size: 14px;
+  margin-bottom: 0;
+}
+@media (max-width: 900px), (aspect-ratio<1/1) {
+  .player-bar {
+    top: 1.6dvh;
+    left: 3vw;
+    right: auto;
+    gap: 5px;
+  }
+  .player-bar button {
+    height: 38px;
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .player-bar .player-id {
+    padding: 0 7px;
+  }
+  .player-bar .player-id span {
+    max-width: 24vw;
+    overflow: hidden;
+  }
+  .player-bar .player-id b {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .player-bar .player-id small {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .player-bar .avatar {
+    width: 24px;
+  }
+  .player-bar svg {
+    width: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .ladder-row {
+    gap: 5px;
+    min-height: 59px;
+    padding: 7px 1px;
+  }
+  .ladder-row .avatar {
+    width: 29px;
+  }
+  .ladder-row button,
+  .ladder-row > b,
+  .ladder-row > span {
+    width: 32px;
+    font-size: 15px;
+  }
+  .ladder-row strong {
+    font-size: 16px;
+  }
+  .ladder-row small {
+    font-size: 12px;
+  }
+  .ladder-controls select {
+    font-size: 14px;
+    padding: 0 6px;
+  }
+  .account-card {
+    gap: 9px;
+    padding: 10px;
+  }
+  .account-card .avatar {
+    width: 44px;
+  }
+}
+@media (max-width: 365px) {
+  .player-bar .ladder-link {
+    font-size: 0;
+    gap: 0;
+    width: 38px;
+  }
+}
+@media (aspect-ratio>=1/1) and (max-height: 540px) {
+  .player-bar {
+    left: auto;
+    right: 3vw;
+    top: auto;
+    bottom: 3vh;
+  }
+}

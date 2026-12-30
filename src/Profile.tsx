@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Award, Shield, MapPin, Gamepad2 } from 'lucide-react'
-import { modes, venues, settings, score, standings, team, type Settings } from './rules'
-import { money, result, type State } from './game'
+import { rank, reward, type Bidder } from './ranking'
+import { modes, venues, settings, type Settings } from './rules'
+import { money, type State } from './game'
 import { ClipButton } from './Replay'
 
 function read<T>(key: string, fallback: T): T {
@@ -19,7 +20,7 @@ export function save(key: string, value: unknown) {
 export const readSetup = () => settings(read('setup', {}))
 const empty = { games: 0, wins: 0, xp: 0, best: 0, won: 0, last: '', round: 0, gain: 0 }
 export const stats = () => read('stats', empty)
-const tierNames = ['Rookie', 'Dealer', 'High Roller', 'Tycoon', 'Kingpin']
+
 export function award(s: State) {
   if (!s.opened) return
   const p = stats()
@@ -27,46 +28,33 @@ export function award(s: State) {
   const id = s.match + '-' + s.round
   if (final && p.last === s.match) return
   if (!final && p.round === s.round && read('lot', '') === id) return
-  const bought = team(s, 0, s.leader)
-  const gain = bought ? result(s).net : 0
-  if (!final) {
-    save('lot', id)
-    save('stats', {
-      ...p,
-      round: s.round,
-      gain: 10 + (gain > 0 ? 25 : 0),
-      best: Math.max(p.best, gain),
-      won: p.won + Number(bought),
-      xp: p.xp + 10 + (gain > 0 ? 25 : 0),
-    })
-  } else {
-    const order = standings(s)
-    const win = order[0] === 0 && score(s, 0) > score(s, order[1])
-    const bonus = win ? 100 : 25
-    save('stats', {
-      ...p,
-      games: p.games + 1,
-      wins: p.wins + Number(win),
-      xp: p.xp + bonus,
-      last: s.match,
-      gain: bonus,
-    })
-  }
+  const r = reward(s, 0)
+  if (!final) save('lot', id)
+  save('stats', {
+    ...p,
+    gain: r.gain,
+    xp: p.xp + r.gain,
+    games: p.games + r.games,
+    wins: p.wins + r.wins,
+    best: Math.max(p.best, r.best),
+    won: p.won + r.won,
+    last: final ? s.match : p.last,
+    round: s.round,
+  })
 }
-export function Progress({ full = false }: { full?: boolean }) {
-  const [p, set] = useState(stats)
+export function Progress({ full = false, profile }: { full?: boolean; profile?: Bidder | null }) {
+  const [local, set] = useState(stats)
+  const p = profile ?? local
   useEffect(() => {
     const t = setTimeout(() => set(stats()), 120)
     return () => clearTimeout(t)
   }, [])
-  const level = 1 + Math.floor(p.xp / 200)
+
   return (
     <div className="progression">
       <div>
         <Award size={21} />
-        <b>
-          {tierNames[Math.min(4, Math.floor((level - 1) / 3))]} · Lv {level}
-        </b>
+        <b>{rank(p.xp)}</b>
         <span>{p.xp} XP</span>
       </div>
       <div className="xp-track">
@@ -171,11 +159,36 @@ export function ModePicker({ config, change, multi }: Picker) {
     </div>
   )
 }
-export function Club({ config, change, done }: Picker & { done: () => void }) {
+export function Club({
+  config,
+  change,
+  done,
+  profile,
+  busy,
+  error,
+  account,
+}: Picker & {
+  done: () => void
+  profile: Bidder | null
+  busy: boolean
+  error: string
+  account?: () => void
+}) {
   const { look } = config
   return (
     <div className="club">
-      <Progress full />
+      {account && (
+        <button className="club-online" onClick={account}>
+          {error
+            ? 'Sync failed · Check account'
+            : busy
+              ? 'Syncing…'
+              : profile
+                ? profile.handle + ' · Online · ' + (profile.place ? '#' + profile.place : 'Unranked')
+                : 'Guest · Sign in to sync'}
+        </button>
+      )}
+      <Progress full profile={profile} />
       <div className="custom">
         <Look value={look} />
         <div>
@@ -184,6 +197,7 @@ export function Club({ config, change, done }: Picker & { done: () => void }) {
               index = Math.floor(look / factor) % options.length
             return (
               <select
+                disabled={busy}
                 aria-label={['Avatar', 'Mask', 'Skin'][i]}
                 key={i}
                 value={index}
