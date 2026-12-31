@@ -1,0 +1,589 @@
+.avatar.has-aura {
+  animation: aurora 2.1s infinite alternate;
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
+}
+@keyframes aurora {
+  from {
+    box-shadow: 0 0 6px var(--glow);
+  }
+  to {
+    box-shadow:
+      0 0 22px var(--glow),
+      inset 0 0 10px var(--glow);
+  }
+}
+.dialog:has(.vault),
+.dialog:has(.arena) {
+  width: min(94vw, 660px);
+  padding: clamp(15px, 3vw, 28px);
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 80% -30%, #674326, transparent 58%),
+    linear-gradient(123deg, #211e1b, #101218 55%, #1b1920);
+}
+.dialog:has(.vault) .close,
+.dialog:has(.arena) .close {
+  right: 10px;
+  top: 10px;
+}
+.treasury,
+.mint-coin,
+.vault-tabs,
+.vault-tabs button,
+.vault h4,
+.relic span,
+.job,
+.job button,
+.job-art,
+.vault-note,
+.spin-zone,
+.season-hero,
+.row-back,
+.arena-line,
+.arena-tabs,
+.arena-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mint-coin {
+  display: inline-flex;
+  justify-content: center;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffef9b, #ffb728 55%, #b95f00);
+  color: #974d0e;
+  font: bold 20px/1 var(--display);
+  box-shadow:
+    inset 0 0 0 0.065em #ffc44b,
+    inset 0 0 0 0.11em #b8700d,
+    0 0.08em #864102,
+    0 0 0.45em #ffb13b60;
+  text-shadow: 0 1px #ffed8d;
+}
+.treasury {
+  position: absolute;
+  right: 60px;
+  top: 17px;
+  border-radius: 20px;
+  padding: 6px 13px 7px;
+  background: #0c0c10a8;
+  color: #ffda76;
+  font: 800 19px var(--display);
+}
+.vault-tabs,
+.arena-tabs {
+  background: #070a11ad;
+  border-radius: 10px;
+  padding: 5px;
+  gap: 3px;
+}
+.vault-tabs button,
+.arena-tabs button {
+  color: #e9d9c4;
+  flex: 1;
+  justify-content: center;
+  flex-direction: column;
+  font: 700 16px var(--display);
+  padding: 9px 0;
+  border-radius: 7px;
+  line-height: 1.05;
+}
+.vault-tabs button[aria-pressed='true'],
+.arena-tabs button[aria-pressed='true'] {
+  background: linear-gradient(#704521, #3e2817);
+  color: #ffda86;
+  box-shadow: inset 0 0 0 1px #d49641;
+}
+.vault-tabs svg {
+  width: 21px;
+  height: 21px;
+}
+.vault-body {
+  animation: enter 0.25s ease-out;
+  max-height: 59dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 3px 6px;
+  overscroll-behavior: contain;
+}
+.vault h4,
+.arena h4 {
+  font: 700 19px var(--display);
+  text-transform: uppercase;
+  color: #ffd48b;
+  margin: 18px 0 12px;
+  letter-spacing: 0.05em;
+  justify-content: space-between;
+}
+.vault h4 span,
+.vault-note,
+.vault-body small,
+.vault-body p,
+.vault-body h4 button,
+.guest-vault {
+  font: 600 14px Barlow;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #d1c8bd;
+}
+.vault-body h4 span {
+  text-align: right;
+}
+.vault-body p {
+  margin: 12px 0;
+}
+.vault-note {
+  margin-top: 12px;
+}
+.vault-note button {
+  margin-left: auto;
+}
+.vault-note svg,
+.vault-note button,
+.row-back {
+  color: var(--gold);
+}
+.row-back {
+  margin: 14px 0;
+}
+.guest-vault {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 4px;
+  color: #ffd991;
+  background: #ffad2215;
+  border: 1px solid #d4893180;
+  border-radius: 8px;
+}
+.relic-grid,
+.loot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.relic,
+.more-style,
+.loot-grid button,
+.checkout,
+.spin-zone,
+.season-hero,
+.job,
+.arena-card,
+.arena-line {
+  border: 1px solid #ffe2aa21;
+  background: #ffffff05;
+  border-radius: 12px;
+}
+.relic,
+.more-style,
+.checkout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 4px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 145px;
+}
+.relic,
+.checkout {
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--paint), transparent 69%), transparent 65%),
+    #101218;
+  border-color: color-mix(in srgb, var(--paint), transparent 58%);
+}
+.relic::before,
+.checkout::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 35%, #fff2 48%, transparent 61%);
+  transform: translateX(-110%);
+  transition: transform 0.5s;
+}
+.relic:hover::before,
+.checkout:hover::before {
+  transform: translateX(110%);
+}
+.more-style {
+  color: #ffd288;
+  border-style: dashed;
+  font: 700 18px var(--display);
+}
+.relic small {
+  color: var(--paint);
+  text-transform: uppercase;
+  font: 700 13px var(--display);
+  letter-spacing: 0.13em;
+}
+.relic .avatar {
+  width: clamp(48px, 10vh, 80px);
+  border-color: var(--paint);
+  border-radius: 25%;
+  transition: transform 0.22s;
+}
+.relic:hover .avatar {
+  transform: rotate(-5deg) scale(1.06);
+}
+.relic strong,
+.job strong,
+.checkout strong,
+.season-hero strong,
+.spin-zone strong {
+  font: 800 21px/1.05 var(--display);
+  color: white;
+}
+.relic span {
+  justify-content: center;
+  color: #ffdc94;
+  font: 700 16px var(--display);
+}
+.relic .mint-coin {
+  font-size: 16px;
+}
+.relic:disabled {
+  opacity: 1;
+}
+.relic:disabled span {
+  color: #d4c4ae;
+}
+.loot-grid {
+  grid-template-columns: repeat(6, 1fr);
+}
+.loot-grid button {
+  aspect-ratio: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.loot-grid button:disabled {
+  opacity: 0.55;
+}
+.loot-grid .sprite,
+.loot-grid svg:first-child {
+  width: 86%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.loot-grid button:disabled :first-child {
+  filter: grayscale(1) brightness(0.4);
+}
+.loot-grid button :nth-child(2) {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: #101114a8;
+  color: white;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.checkout {
+  margin-top: 14px;
+  padding: 30px;
+}
+.checkout .avatar {
+  width: 130px;
+  margin: 12px;
+}
+.checkout strong {
+  font-size: 32px;
+}
+.checkout p,
+.checkout .primary {
+  margin: 4px 0;
+}
+.checkout .primary {
+  width: 100%;
+}
+.vault .primary {
+  font-family: var(--display);
+}
+.job {
+  padding: 10px 12px;
+  margin: 6px 0;
+  gap: 13px;
+}
+.job-art {
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  color: #ffd37b;
+  background: #fcb94b12;
+  border-radius: 9px;
+  font: 800 23px var(--display);
+}
+.job-art .avatar {
+  width: 100%;
+}
+.job > div:nth-child(2) {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.job .xp-track {
+  margin: 0;
+}
+.job button {
+  min-width: 70px;
+  justify-content: center;
+  color: #d5d1ca;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 6px;
+  border-radius: 7px;
+}
+.job.ready button,
+.arena-go {
+  background: linear-gradient(#ffda77, #ffab29);
+  color: #2a1706;
+  font-weight: 700;
+}
+.job.taken button {
+  color: #6eeab1;
+}
+.season-hero {
+  border-color: #bd91f251;
+  padding: 18px;
+  justify-content: space-between;
+  margin-top: 14px;
+  background:
+    repeating-linear-gradient(-45deg, #ffffff04 0 2px, transparent 2px 9px),
+    radial-gradient(circle at 80%, #7f3c9d, transparent 48%), #211534;
+}
+.season-hero > div:first-child,
+.spin-zone > div:last-child {
+  display: grid;
+  gap: 6px;
+}
+.season-hero .avatar {
+  width: 80px;
+  transform: rotate(8deg);
+  box-shadow: 0 0 30px #cf72ff88;
+}
+.season-hero strong {
+  font-size: clamp(23px, 5vw, 36px);
+  text-transform: uppercase;
+}
+.spin-zone {
+  justify-content: space-around;
+  padding: 12px 4px;
+  background: radial-gradient(ellipse at 20%, #754620, #19151b 72%);
+  border-color: #db94336b;
+}
+.spin-zone .primary {
+  font-size: 19px;
+  height: 43px;
+  margin-top: 5px;
+}
+.dial {
+  position: relative;
+  width: min(38vw, 180px);
+  aspect-ratio: 1;
+}
+.dial > div {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 3px #3c2211,
+    0 0 35px #ffb7404d;
+  border: 5px solid #ffcc6c;
+  border-radius: 50%;
+  transition: transform 3.2s cubic-bezier(0.16, 0.68, 0.1, 1);
+  background: repeating-conic-gradient(from -22.5deg, #994218 0deg 45deg, #20152a 45deg 90deg);
+  display: grid;
+  place-items: center;
+}
+.dial b {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  padding-top: 7%;
+  font: 800 17px var(--display);
+  color: #ffe5a1;
+}
+.dial .mint-coin {
+  font-size: 46px;
+  z-index: 1;
+}
+.dial::after {
+  content: '';
+  position: absolute;
+  left: 45%;
+  top: -3px;
+  border-top: 16px solid #fff2ab;
+  border-inline: 9px solid transparent;
+}
+.unseal {
+  background:
+    radial-gradient(ellipse, color-mix(in srgb, var(--paint), transparent 70%), transparent 69%), #0d0b14;
+  width: min(440px, 92vw);
+  isolation: isolate;
+  overflow: hidden;
+  max-height: 95dvh;
+  border: 1px solid var(--paint);
+  padding: clamp(16px, 6vh, 50px) 10px;
+  text-align: center;
+  box-shadow: 0 0 84px #000;
+}
+.unseal::backdrop {
+  background: #03030dd9;
+  backdrop-filter: blur(8px);
+}
+.unseal[open] {
+  animation: seal 0.36s both;
+}
+.unseal small {
+  color: var(--paint);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font: 800 18px var(--display);
+}
+.unseal strong,
+.unseal > span {
+  display: block;
+  animation: seal 0.48s 0.42s both;
+}
+.unseal strong {
+  font: 900 clamp(34px, 8vw, 56px) var(--display);
+  text-transform: uppercase;
+  text-shadow: 0 3px 8px #000;
+}
+.unseal > span {
+  color: #ffdfb7;
+}
+.unseal-prize {
+  display: grid;
+  place-items: center;
+  height: min(36vh, 260px);
+  animation: flyin 0.94s cubic-bezier(0.13, 0.79, 0.3, 1.15) both;
+}
+.unseal-prize .avatar {
+  width: min(35vw, 18vh, 155px);
+  border-color: var(--paint);
+  box-shadow: 0 0 48px var(--paint);
+}
+.unseal-prize .mint-coin {
+  font-size: min(36vw, 19vh, 160px);
+}
+.unseal .primary {
+  width: 70%;
+  margin: 28px auto 0;
+}
+.unseal-fx,
+.unseal-fx i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.unseal-fx i {
+  inset: -50%;
+  background: repeating-conic-gradient(transparent 0deg 8deg, var(--paint) 9deg, transparent 15deg);
+  opacity: 0.36;
+  mask-image: radial-gradient(circle, black, transparent 38%);
+  animation: glint 14s linear infinite;
+}
+.unseal-fx b {
+  position: absolute;
+  width: 5px;
+  height: 10px;
+  left: 50%;
+  top: 44%;
+  background: var(--paint);
+  box-shadow: 0 0 9px var(--paint);
+  animation: shards 1.45s ease-out both;
+}
+@keyframes seal {
+  from {
+    opacity: 0;
+    transform: translateY(25px) scale(0.8);
+  }
+}
+@keyframes flyin {
+  0% {
+    transform: perspective(600px) translateY(90px) rotateY(-650deg) scale(0.06);
+  }
+  65% {
+    transform: perspective(600px) translateY(-14px) rotateY(24deg) scale(1.14);
+  }
+  100% {
+    transform: perspective(600px) rotateY(0);
+  }
+}
+@keyframes glint {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shards {
+  from {
+    opacity: 0;
+    transform: rotate(var(--angle));
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(var(--dist)) rotate(240deg);
+  }
+}
+@media (max-width: 510px) {
+  .relic-grid {
+    gap: 6px;
+  }
+  .relic strong {
+    font-size: 17px;
+  }
+  .vault-tabs button {
+    font-size: 14px;
+  }
+  .job {
+    padding: 8px;
+    gap: 8px;
+  }
+  .job-art {
+    width: 32px;
+    height: 32px;
+  }
+  .job strong {
+    font-size: 17px;
+  }
+  .loot-grid {
+    gap: 5px;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .spin-zone > div:last-child {
+    max-width: 45%;
+  }
+  .vault-tabs button:nth-child(4) {
+    flex: 1.25;
+  }
+  .vault-tabs {
+    gap: 1px;
+  }
+  .treasury {
+    top: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unseal *,
+  .unseal,
+  .has-aura {
+    animation: none !important;
+  }
+  .unseal-fx b {
+    display: none;
+  }
+}
+.reduced .unseal-fx b {
+  display: none;
+}

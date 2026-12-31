@@ -1,7 +1,7 @@
 import type { State } from './game'
 import type { Clue } from './bidders'
 import { items } from './items'
-export const modes = ['Classic', 'Sudden Death', 'Mystery Duo'] as const
+export const modes = ['Classic', 'Sudden Death', 'Mystery Duo', 'Night Shift', 'Traitor'] as const
 export const venues = ['Vault', 'Casino', 'Bunker', 'Docks'] as const
 export const tiers = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic']
 export const hues = ['#c7b194', '#4bbcff', '#cd73ff', '#ffbc25', '#ff4987']
@@ -26,7 +26,8 @@ export const sudden = (s: State) => s.mode === 'Sudden Death'
 export const golden = (s: State) => !sudden(s) && s.round === 5
 export const team = (s: State, i: number, j: number | null) =>
   j !== null && (i === j || (s.mode === 'Mystery Duo' && i < 2 && j < 2))
-export const floor = (s: State, i: number) => (golden(s) ? Math.max(1, Math.ceil(s.cash[i] / 2)) : 100)
+export const floor = (s: State, i: number) =>
+  golden(s) ? Math.max(1, Math.ceil(s.cash[i] / 2)) : s.event?.startsWith('High stakes') ? 200 : 100
 export const minPrice = (s: State, i: number) => Math.max(s.leader === null ? 0 : s.price, floor(s, i))
 export const balance = (s: State, i: number) => (sudden(s) ? Number.MAX_SAFE_INTEGER : s.cash[i])
 export const loanAvailable = (s: State, i: number) =>
@@ -75,6 +76,13 @@ export function buy(s: State, i: number, order: Order): State {
   }
 }
 export function newLot(s: State, prev?: State) {
+  if (s.mode === 'Night Shift' && !golden(s)) {
+    const i = Math.floor(Math.random() * 3)
+    s.event = ['Rush · 6 seconds', 'Gold fever · Mythic', 'High stakes · $200 floor'][i]
+    if (i === 0) s.time = 6000
+    if (i === 1) s.tier = 4
+    if (i === 2) s.price = 200
+  }
   const d = s.mode === 'Mystery Duo'
   if (d && s.clues[0].kind === s.clues[1].kind) [s.clues[1], s.clues[2]] = [s.clues[2], s.clues[1]]
   if (golden(s)) {

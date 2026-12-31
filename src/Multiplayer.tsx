@@ -12,6 +12,8 @@ import {
   ArrowLeft,
   Gavel,
 } from 'lucide-react'
+import { Friends, type useSocial } from './Arena'
+import type { Watch } from './arenaTypes'
 import { cloudTable, type Connection } from './cloudTable'
 import { readSetup, ModePicker, Look } from './Profile'
 import { audio } from './audio'
@@ -42,7 +44,13 @@ export function useRoom(handle?: string) {
   function post(request: Request) {
     connection.current?.send(request)
   }
-  function connect(name: string, code?: string, config = readSetup(), solo = false) {
+  function connect(
+    name: string,
+    code?: string,
+    config = readSetup(),
+    solo = false,
+    options: { pool?: string; watch?: Watch } = {},
+  ) {
     leave()
     pending(true)
     function receive(data: Frame) {
@@ -62,6 +70,7 @@ export function useRoom(handle?: string) {
       config,
       solo,
       ranked: !!handle,
+      ...options,
     }
     const channel = import.meta.env.VITE_TABLE_API ? cloudTable(first, receive) : socketTable(first, receive)
     connection.current = channel
@@ -166,15 +175,20 @@ function savedName() {
 }
 export function Multiplayer({
   room,
+  social,
   invite,
   close,
   portrait,
 }: {
+  social: ReturnType<typeof useSocial>
   room: ReturnType<typeof useRoom>
   invite: string
   close: () => void
   portrait: (i: number) => CSSProperties
 }) {
+  const notifyFriends = useRef(false)
+  const [broadcast, toggle] = useState(false)
+  const [watch, access] = useState<Watch>()
   const [config, configure] = useState(readSetup)
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invite)
@@ -182,6 +196,11 @@ export function Multiplayer({
   const lobby = room.frame?.lobby
   const count = lobby?.members.length
   useEffect(() => {
+    if (lobby && lobby.me === lobby.host && !lobby.pool && notifyFriends.current) {
+      notifyFriends.current = false
+      for (const friend of social.contacts.filter((c) => c.accepted))
+        void social.run('invite', friend.handle, lobby.code)
+    }
     if (count) audio.play('metal', 0.42)
   }, [count])
   if (location.protocol === 'file:')
@@ -205,7 +224,10 @@ export function Multiplayer({
           try {
             if (!room.handle) localStorage.setItem('auction.nickname', name.trim())
           } catch {}
-          room.connect(name.trim(), joining ? code : undefined, config)
+          notifyFriends.current = !joining && broadcast
+          room.connect(name.trim(), joining ? code : undefined, config, false, {
+            watch: joining ? undefined : watch,
+          })
         }}
       >
         <div className="switcher">
@@ -261,7 +283,47 @@ export function Multiplayer({
           </label>
         ) : (
           <>
-            <ModePicker config={config} change={configure} multi />
+            <ModePicker
+              config={config}
+              change={(next) => {
+                configure(next)
+                if (next.mode !== 'Classic' && watch === 'stream') access('watch')
+              }}
+              multi
+            />
+            {import.meta.env.VITE_TABLE_API && (
+              <>
+                <div className="audience">
+                  {(
+                    [undefined, 'watch', ...(config.mode === 'Classic' ? ['stream'] : [])] as (
+                      Watch | undefined
+                    )[]
+                  ).map((w) => (
+                    <button
+                      key={w ?? 'private'}
+                      type="button"
+                      aria-pressed={watch === w}
+                      onClick={() => access(w)}
+                    >
+                      {w === 'watch' ? 'Spectators' : w === 'stream' ? 'Streamer' : 'Private'}
+                    </button>
+                  ))}
+                </div>
+                {watch && (
+                  <p>
+                    {watch === 'stream'
+                      ? 'Spectators vote to force one bidder to pass next round.'
+                      : 'Anyone with your watch link can see public results and bids.'}
+                  </p>
+                )}
+              </>
+            )}
+            {room.handle && social.contacts.some((c) => c.accepted) && (
+              <label className="send-invites">
+                <input type="checkbox" checked={broadcast} onChange={(e) => toggle(e.target.checked)} />
+                Invite all friends on creation
+              </label>
+            )}
             <div className="room-note">
               <Users />
               <span>
@@ -286,6 +348,21 @@ export function Multiplayer({
         </button>
       </form>
     )
+  if (lobby.pool)
+    return (
+      <div className="network">
+        <div className="arena-card">
+          <Radio />
+          <h4>{lobby.pool === 'rank' ? 'Finding an opponent…' : 'Waiting for bracket players'}</h4>
+          <p>
+            {count} / {lobby.target} bidders · Starts automatically
+          </p>
+        </div>
+        <button className="home-link" onClick={close}>
+          Leave queue
+        </button>
+      </div>
+    )
   const host = lobby.me === lobby.host
   const ready = lobby.members.find((m) => m.seat === lobby.me)?.ready
   const canStart = lobby.members.length >= 2 && lobby.members.every((m) => m.seat === lobby.host || m.ready)
@@ -302,6 +379,13 @@ export function Multiplayer({
           <CopyButton title="Invite link" value={url} />
         </div>
       </div>
+      {lobby.watch && <CopyButton title="Watch link" value={location.origin + '/?watch=' + lobby.code} />}
+      {room.handle && (
+        <details>
+          <summary>Invite friends</summary>
+          <Friends room={room} social={social} code={lobby.code} />
+        </details>
+      )}
       <div className="waiting-label">
         <Users size={17} />
         Bidders{' '}

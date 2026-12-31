@@ -1,3 +1,4 @@
+import { wallet } from './wallet'
 import type { DB } from './database'
 import type { Bidder, Ranked } from '../src/ranking'
 
@@ -58,7 +59,7 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
     const rows = await db
       .prepare(
         `WITH ladder AS (
-      SELECT ${fields},slug,owner=? AS mine,
+      SELECT handle,look+style*48 AS look,xp,games,wins,won,best,gain,slug,owner=? AS mine,
         rank() OVER(ORDER BY ${metric} DESC) AS place,
         EXISTS(SELECT 1 FROM rivals r WHERE r.owner=? AND r.slug=b.slug) AS starred
       FROM bidders b WHERE xp>0
@@ -98,6 +99,8 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
     return action === 'me'
       ? json({ signed: false, linked: false, profile: null })
       : error('Sign in to continue.', 401)
+  if (['wallet', 'claim', 'spin', 'equip', 'purchase'].includes(String(action)))
+    return json(await wallet(db, owner, input))
   if (action === 'register' || action === 'look') {
     if (typeof look !== 'number' || !Number.isInteger(look) || look < 0 || look > 47)
       return error('Invalid outfit.')
@@ -155,7 +158,7 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
   } else if (action !== 'me') return error('Unknown account action.')
   const profile = await db
     .prepare(
-      `SELECT ${fields}, CASE WHEN xp>0 THEN
+      `SELECT ${fields},style,coins,cups, CASE WHEN xp>0 THEN
     1+(SELECT count(*) FROM bidders other WHERE other.xp>b.xp) ELSE 0 END AS place
     FROM bidders b WHERE owner=?`,
     )

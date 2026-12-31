@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { styles } from './rewards'
 import { Award, Shield, MapPin, Gamepad2 } from 'lucide-react'
 import { rank, reward, type Bidder } from './ranking'
 import { modes, venues, settings, type Settings } from './rules'
@@ -70,7 +71,9 @@ export function Progress({ full = false, profile }: { full?: boolean; profile?: 
           ))}
         </div>
       ) : (
-        <small>+{p.gain} XP · Match bonus</small>
+        <small>
+          +{p.gain} XP · Match bonus{profile ? ' · ' + profile.coins + ' coins' : ''}
+        </small>
       )}
     </div>
   )
@@ -80,36 +83,69 @@ const skins = ['Original', 'Emerald', 'Ice', 'Crimson']
 const masks = ['Unmasked', 'Domino', 'Visor']
 const chars = ['Ghost', 'Vex', 'Mira', 'Gus']
 export function Look({ value }: { value: number }) {
+  const special = Math.floor(value / 48)
+  value = value % 48
+  const cosmetic = styles[special] ?? styles[0]
   const face = value % 4,
     mask = Math.floor(value / 4) % 3
   const style = {
     '--x': face % 2 ? '100%' : '0%',
     '--y': face > 1 ? '100%' : '0%',
-    filter: [
-      'none',
-      'hue-rotate(102deg)',
-      'hue-rotate(205deg) saturate(.78)',
-      'hue-rotate(-38deg) saturate(1.6)',
-    ][Math.floor(value / 12)],
+    '--glow': cosmetic[2],
+    filter:
+      special === 2
+        ? 'hue-rotate(175deg) brightness(1.35)'
+        : special === 5
+          ? 'hue-rotate(65deg) saturate(1.9)'
+          : special === 7
+            ? 'hue-rotate(270deg) saturate(2)'
+            : [
+                'none',
+                'hue-rotate(102deg)',
+                'hue-rotate(205deg) saturate(.78)',
+                'hue-rotate(-38deg) saturate(1.6)',
+              ][Math.floor(value / 12)],
   } as CSSProperties
   return (
-    <div className="avatar" style={style} aria-hidden="true">
-      {mask !== 0 && (
-        <svg viewBox="0 0 60 60">
-          {mask === 1 ? (
-            <path
-              fill="#170e29"
-              stroke="#ffc052"
-              fillRule="evenodd"
-              d="M5 21L28 26 55 21 51 34 36 37 30 33 24 37 9 34ZM12 27L25 29 23 32 14 31ZM48 27L35 29 37 32 46 31Z"
-            />
-          ) : (
-            <>
-              <path fill="#11233e" stroke="#9affff" d="M6 24H54L51 34 34 35 30 31 26 35 9 34Z" />
-              <path stroke="#4efffd" strokeWidth="3" d="M11 28H49" />
-            </>
-          )}
+    <div
+      className={'avatar style-' + special + (cosmetic[1] === 'Aura' ? ' has-aura' : '')}
+      style={style}
+      aria-hidden="true"
+    >
+      {cosmetic[1] === 'Mask' ? (
+        <svg viewBox="0 0 60 60" stroke={cosmetic[2]} strokeWidth="1.6" fill="#16111f">
+          <path
+            d={
+              special === 1
+                ? 'M4 8 19 19 30 15 41 19 56 8 49 34 30 51 11 34Z'
+                : special === 4
+                  ? 'M4 24 8 8 22 22 30 7 38 22 52 8 56 24 49 39 30 46 11 39Z'
+                  : 'M3 19 16 14 30 20 44 14 57 19 53 32 43 38 39 49 30 43 21 49 17 38 7 32Z'
+            }
+          />
+          <path
+            fill={cosmetic[2]}
+            d="M10 23 25 29 21 32 14 30ZM50 23 35 29 39 32 46 30ZM25 38 30 36 35 38 30 41Z"
+          />
         </svg>
+      ) : (
+        mask !== 0 && (
+          <svg viewBox="0 0 60 60">
+            {mask === 1 ? (
+              <path
+                fill="#170e29"
+                stroke="#ffc052"
+                fillRule="evenodd"
+                d="M5 21L28 26 55 21 51 34 36 37 30 33 24 37 9 34ZM12 27L25 29 23 32 14 31ZM48 27L35 29 37 32 46 31Z"
+              />
+            ) : (
+              <>
+                <path fill="#11233e" stroke="#9affff" d="M6 24H54L51 34 34 35 30 31 26 35 9 34Z" />
+                <path stroke="#4efffd" strokeWidth="3" d="M11 28H49" />
+              </>
+            )}
+          </svg>
+        )
       )}
     </div>
   )
@@ -122,23 +158,29 @@ export function ModePicker({ config, change, multi }: Picker) {
         <Gamepad2 /> Game mode
       </h4>
       <div>
-        {modes.slice(0, multi ? 3 : 2).map((mode) => (
-          <button
-            type="button"
-            key={mode}
-            aria-pressed={mode === config.mode}
-            onClick={() => change({ ...config, mode })}
-          >
-            {mode}
-          </button>
-        ))}
+        {modes
+          .filter((m) => multi || !['Traitor', 'Mystery Duo'].includes(m))
+          .map((mode) => (
+            <button
+              type="button"
+              key={mode}
+              aria-pressed={mode === config.mode}
+              onClick={() => change({ ...config, mode })}
+            >
+              {mode}
+            </button>
+          ))}
       </div>
       <p>
         {config.mode === 'Classic'
           ? 'Five rounds. Trade tricks between lots. The golden finale pays double or nothing.'
           : config.mode === 'Sudden Death'
             ? 'Unlimited cash. Two losses or a bomb knock you out. If everyone passes, a rotating seat buys for $100.'
-            : 'Two friends, one wallet, different clues. Enable voice chat at the table.'}
+            : config.mode === 'Traitor'
+              ? 'One random player sees the item each round. Spot the liar before the reveal.'
+              : config.mode === 'Night Shift'
+                ? 'A random event changes the clock, opening bid or crate rarity each round.'
+                : 'Two friends, one wallet, different clues. Enable voice chat at the table.'}
       </p>
       <h4>
         <MapPin /> Venue
@@ -190,7 +232,7 @@ export function Club({
       )}
       <Progress full profile={profile} />
       <div className="custom">
-        <Look value={look} />
+        <Look value={look + 48 * (profile?.style ?? 0)} />
         <div>
           {[chars, masks, skins].map((options, i) => {
             const factor = [1, 4, 12][i],

@@ -3,8 +3,16 @@ import { ChevronRight, ChevronLeft } from 'lucide-react'
 import { items } from './items'
 import { pad } from './game'
 import { Stage } from './Stage'
-export function Gallery({ reduced }: { reduced: boolean }) {
-  const [index, set] = useState(0)
+export function Gallery({
+  reduced,
+  start = 0,
+  fixed = false,
+}: {
+  reduced: boolean
+  start?: number
+  fixed?: boolean
+}) {
+  const [index, set] = useState(start)
   function step(delta: number) {
     set((index + delta + items.length) % items.length)
   }
@@ -27,16 +35,28 @@ export function Gallery({ reduced }: { reduced: boolean }) {
         />
       </div>
       <div className="gallery-controls">
-        <button className="icon" onClick={() => step(-1)} aria-label="Previous item">
+        <button
+          hidden={fixed}
+          disabled={fixed}
+          className="icon"
+          onClick={() => step(-1)}
+          aria-label="Previous item"
+        >
           <ChevronLeft />
         </button>
         <div aria-live="polite">
-          <small>
+          <small hidden={fixed}>
             {pad(index + 1)} / {items.length}
           </small>
           <h4>{items[index].name}</h4>
         </div>
-        <button className="icon" onClick={() => step(1)} aria-label="Next item">
+        <button
+          hidden={fixed}
+          disabled={fixed}
+          className="icon"
+          onClick={() => step(1)}
+          aria-label="Next item"
+        >
           <ChevronRight />
         </button>
       </div>

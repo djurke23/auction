@@ -2,7 +2,14 @@ import { result, type State } from './game'
 import { score, standings, team } from './rules'
 
 export type Stats = { xp: number; games: number; wins: number; best: number; won: number; gain: number }
-export type Bidder = Stats & { handle: string; look: number; place: number }
+export type Bidder = Stats & {
+  style?: number
+  coins?: number
+  cups?: number
+  handle: string
+  look: number
+  place: number
+}
 export type Account = { signed: boolean; linked: boolean; profile: Bidder | null }
 export type Ranked = Bidder & { starred: number; mine: number }
 export const metrics = { xp: 'XP', wins: 'Wins', best: 'Best profit' }

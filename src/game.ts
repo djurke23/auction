@@ -30,10 +30,17 @@ export type Online = {
   wait: number
   icon?: string
   signal?: string
+  peers?: number[]
+  signals?: Record<number, string>
+  secret?: string
+  jammed?: string
+  cup?: string
+  champion?: string
   reading?: Pick<Item, 'soundClue' | 'weight'>
 }
 export type State = Deal & {
   online?: Online
+  event?: string
   mode: Mode
   venue: Venue
   looks: number[]

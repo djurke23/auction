@@ -1,3 +1,5 @@
+import { Vault } from './Vault'
+import { Arena, useSocial, params } from './Arena'
 import { Venue } from './Venue'
 import { StrictMode, useEffect, useRef, useState, useReducer, type CSSProperties, type Dispatch } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -492,7 +494,19 @@ function Secrets({ s }: { s: State }) {
     </section>
   )
 }
-function End({ s, send, profile }: { s: State; send: Send; profile: Bidder | null }) {
+function End({
+  s,
+  send,
+  profile,
+  pool,
+  leave,
+}: {
+  s: State
+  send: Send
+  profile: Bidder | null
+  pool?: string
+  leave: () => void
+}) {
   const { boom } = result(s)
   const order = standings(s)
   const tie = score(s, order[0]) === score(s, order[1])
@@ -547,9 +561,18 @@ function End({ s, send, profile }: { s: State; send: Send; profile: Bidder | nul
           autoFocus
           className="primary w-full"
           disabled={s.online?.ready[0]}
-          onClick={() => send({ type: 'RESTART', deal: deal() })}
+          onClick={() => (pool ? leave() : send({ type: 'RESTART', deal: deal() }))}
         >
-          <RotateCcw /> {s.online ? (s.online.ready[0] ? 'Waiting for others…' : 'Rematch') : 'Play again'}
+          <RotateCcw />{' '}
+          {pool
+            ? pool === 'rank'
+              ? 'Back to arena'
+              : 'Bracket · ' + (s.online?.champion ?? '') + ' advances'
+            : s.online
+              ? s.online.ready[0]
+                ? 'Waiting for others…'
+                : 'Rematch'
+              : 'Play again'}
         </button>
         <button className="home-link" onClick={() => send({ type: 'HOME', deal: deal() })}>
           <House size={17} /> Main menu
@@ -570,6 +593,7 @@ function App() {
   const account = useAccount()
   const { profile } = account
   const room = useRoom(profile?.handle)
+  const social = useSocial(profile?.handle)
   const [setup, configure] = useState(readSetup)
   const config = profile ? { ...setup, look: profile.look } : setup
   const [announce, talk] = useState(() => setting('announce') !== 'false')
@@ -592,11 +616,13 @@ function App() {
   const menu = s.phase === 'MENU'
   const [invite, setInvite] = useState(inviteCode)
   const [panel, setModal] = useState<Panel | null>(
-    new URLSearchParams(location.search).has('account')
-      ? 'Account'
-      : inviteCode || new URLSearchParams(location.search).has('multiplayer')
-        ? 'Multiplayer'
-        : null,
+    params.has('friends') || params.has('watch')
+      ? 'Arena'
+      : new URLSearchParams(location.search).has('account')
+        ? 'Account'
+        : inviteCode || new URLSearchParams(location.search).has('multiplayer')
+          ? 'Multiplayer'
+          : null,
   )
   const modal =
     room.error || (!live && room.frame) ? 'Multiplayer' : live && panel === 'Multiplayer' ? null : panel
@@ -750,6 +776,7 @@ function App() {
       {menu ? (
         <Menu
           account={account}
+          alerts={social.count}
           blocked={account.busy || room.connecting}
           play={() => play()}
           show={show}
@@ -821,8 +848,19 @@ function App() {
                   <Art index={23} />
                 </div>
               )}
+              {s.opened && s.phase === 'REVEAL' && profile && live && (
+                <div className="earn-toast" key={s.match + s.round}>
+                  {team(s, 0, s.leader) ? 'Collected · ' : ''}+{team(s, 0, s.leader) && net > 0 ? 15 : 5}{' '}
+                  coins
+                </div>
+              )}
               {s.opened && s.phase !== 'GAME_OVER' && <Market s={s} send={send} />}
-              {s.mode === 'Mystery Duo' && s.phase !== 'GAME_OVER' && (
+              {(s.event || s.online?.secret || s.online?.jammed) && (
+                <div className="table-event">
+                  {s.online?.secret || s.event || s.online?.jammed + ' · Audience forced pass'}
+                </div>
+              )}
+              {!!s.online?.peers?.length && s.phase !== 'GAME_OVER' && (
                 <DuoVoice key={s.match} game={s} post={room.post} />
               )}
               {!s.opened && !opening && s.spies[0] && (
@@ -891,7 +929,18 @@ function App() {
             )}
           </footer>
           {s.opened && !reduce && s.phase !== 'GAME_OVER' && <Burst boom={boom} win={net > 0} />}
-          {s.phase === 'GAME_OVER' && <End s={s} send={send} profile={profile} />}
+          {s.phase === 'GAME_OVER' && (
+            <End
+              s={s}
+              send={send}
+              profile={profile}
+              pool={room.frame?.lobby.pool}
+              leave={() => {
+                home()
+                show('Arena')
+              }}
+            />
+          )}
         </>
       )}
       {tour >= 0 && (
@@ -922,7 +971,11 @@ function App() {
           </button>
           <h3>{modal === 'Multiplayer' && room.frame ? 'Room lobby' : modal}</h3>
           {live && <p className="network-warning">Live room · The clock keeps running.</p>}
-          {modal === 'Account' ? (
+          {modal === 'Reward vault' ? (
+            <Vault account={account} signIn={() => show('Account')} reduced={reduce} />
+          ) : modal === 'Arena' ? (
+            <Arena room={room} social={social} signIn={() => show('Account')} />
+          ) : modal === 'Account' ? (
             <AccountPanel account={account} look={config.look} show={show} />
           ) : modal === 'Leaderboard' ? (
             <Leaderboard profile={profile} show={show} />
@@ -957,7 +1010,13 @@ function App() {
                     Sign in to earn ranked XP
                   </button>
                 )}
-                <Multiplayer room={room} invite={invite} close={() => show(null)} portrait={portrait} />
+                <Multiplayer
+                  social={social}
+                  room={room}
+                  invite={invite}
+                  close={() => show(null)}
+                  portrait={portrait}
+                />
               </>
             )
           ) : modal === 'How to play' ? (

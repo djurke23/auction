@@ -6,7 +6,7 @@
 
 - **Classic** puts four bidders around a table for up to five lots. Solo uses three AI bidders. A room accepts two to four people and fills remaining seats with AI.
 - **Sudden Death** gives everyone unlimited funds. Two losing purchases or one bomb eliminate you. The last survivor wins. If nobody bids, the table rotates a mandatory $100 opening purchase among active seats. There is no final round limit or shop in this mode.
-- **Mystery Duo** pairs exactly two friends against two AI bidders. Your team has a shared $1,000 wallet and two different private clues. You cannot bid against your teammate. Each partner may pass independently. Choose **Voice off** to enable your microphone. Both partners must opt in. Voice uses peer-to-peer WebRTC with STUN. Restrictive networks may block calls because there is no TURN relay. Use HTTPS or localhost for microphone access. Going into the background switches the microphone off.
+- **Mystery Duo** pairs exactly two friends against two AI bidders. Your team has a shared $1,000 wallet and two different private clues. You cannot bid against your teammate. Each partner may pass independently. Choose **Voice off** to enable your microphone. Both partners must opt in. Voice is available at all multiplayer tables. It uses peer-to-peer WebRTC with STUN. Restrictive networks may block calls because there is no TURN relay. Use HTTPS or localhost for microphone access. Going into the background switches the microphone off.
 
 Use **Bidder Club** to customize a portrait, mask and skin, select a solo mode, change venues, and see XP, levels, ranks and stats. Room creators select a shared mode and venue in the creation form. The four venues are Vault, Casino, Bunker and Docks. Guest progress stays on the current device. Completed lots award 10 XP, profitable purchases add 25, finishing gives 25 and an outright victory gives 100 instead of 25. Each 200 XP grants a level. Ranks advance every three levels.
 
@@ -17,6 +17,26 @@ Open **Sign in** in the hosted game, use ChatGPT sign-in and choose a permanent 
 **Leaderboard** shows the top 50 and your own global place after the first scored round. Select XP, wins or best profit. Ties share a place. Search names and star up to 49 players to compare with them under **Friends**. Stars are private and one-way. Public scores show the chosen name, outfit and game results. Sign-in identifiers and emails are never included in the board.
 
 To connect the installed iOS app, sign in through a browser and select **Account → Link the iPhone app → Get code**. Enter that private, one-use code under **Link device** in the app within five minutes. It grants access to the game profile for 30 days. Use **Unlink this device** in the app or **Unlink all** from the browser to revoke access. A room code is separate and can be shared with friends.
+
+## Vault & Shop
+
+Create a profile for 250 virtual coins. Coins have no cash value and are separate from each match's bidding budget. Ranked rounds pay 5 coins, or 15 when your purchase makes a profit. Match completion pays another 15, or 50 for a win. Your 3D collection records every purchase, including duplicates and losses. Buy permanent masks, skins or animated auras and equip one special style at a time on top of your Bidder Club outfit.
+
+- **Daily** has one free spin and three missions. The spin, mission counters and claims reset at midnight UTC.
+- **Battle Pass** has ten free tiers based on the current calendar month's ranked XP. Claim rewards before the next month starts in UTC. Exclusive cosmetics rotate between two sets. Repeat unlocks convert into 300 coins.
+- **Trophies** has six lifetime achievements. Earn a championship by winning a cup final.
+
+The server calculates loot and earnings together with the auction result. Conditional updates prevent simultaneous tabs from spending or claiming the same balance twice. Guests can preview the rewards without creating a profile.
+
+## Arena
+
+- **Ranked** pairs the next two available signed-in players in Classic with two AI bidders. The game starts automatically. There is no skill rating filter.
+- **Friends** supports requests, online presence, removal and joining a friend's room. This is separate from starring profiles for leaderboard comparison. Invite people from a lobby or opt into inviting all friends when creating a room. Invitations last up to two minutes and disappear when play starts.
+- **Cups** hosts private 8 or 16 person brackets. Share the tournament code. Once full, all players must enter their assigned four-person table. The highest placed human advances, with earlier seats breaking ties. Return to Cups to enter the final. An eight-person bracket has two finalists and two AI seats. Brackets expire after two hours.
+- **Watch** accepts a room code when the host permits spectators. Hosts can copy watch links in the lobby. Classic streamers can allow signed-in spectators to vote to force a pass next round. One vote per account per round, and tied votes cancel the effect. The feed shows public bids, balances and reveals.
+- In **Night Shift**, the first four lots feature random changes to rarity, starting price or the clock. In multiplayer **Traitor**, a randomly chosen human sees the exact item each round. Everyone learns the identity of the insider at the reveal.
+
+Browser invite alerts require opt-in, service worker support and Web Push. The production Worker uses an AUCTION_VAPID secret containing a private P-256 JWK. Never commit that key. Only invitation notifications are sent. The native iOS wrapper uses in-game invites. There is no native APNs integration.
 
 ## Read the table
 

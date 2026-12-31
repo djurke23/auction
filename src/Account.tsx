@@ -21,7 +21,7 @@ const hosted = Boolean(import.meta.env.VITE_TABLE_API) && location.protocol !== 
 const app = !!(window as Window & { webkit?: { messageHandlers?: { shareClip?: unknown } } }).webkit
   ?.messageHandlers?.shareClip
 const guest: Account = { signed: false, linked: false, profile: null }
-async function api<T>(action: string, fields: Record<string, unknown> = {}): Promise<T> {
+export async function api<T>(action: string, fields: Record<string, unknown> = {}): Promise<T> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 8500)
   try {
@@ -76,7 +76,7 @@ export function PlayerBar({ account: a, show }: { account: Online; show: Show })
   return (
     <div className="player-bar">
       <button className="player-id" onClick={() => show('Account')}>
-        {p ? <Look value={p.look} /> : a.error ? <CloudOff /> : <UserRound />}
+        {p ? <Look value={p.look + 48 * (p.style ?? 0)} /> : a.error ? <CloudOff /> : <UserRound />}
         <span>
           <b>
             {p?.handle ??
@@ -151,7 +151,7 @@ export function AccountPanel({ account: a, show, look }: { account: Online; show
       {p ? (
         <>
           <div className="account-card">
-            <Look value={p.look} />
+            <Look value={p.look + 48 * (p.style ?? 0)} />
             <div>
               <strong>{p.handle}</strong>
               <span>
@@ -347,7 +347,7 @@ export function Leaderboard({ profile, show }: { profile: Bidder | null; show: S
     return (
       <div key={p.handle} className={'ladder-row ' + (p.mine ? 'self' : '')} data-place={p.place}>
         <b>#{p.place}</b>
-        <Look value={p.look} />
+        <Look value={p.look + 48 * (p.style ?? 0)} />
         <div>
           <strong>{p.handle}</strong>
           <small>{rank(p.xp)}</small>

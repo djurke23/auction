@@ -14,6 +14,13 @@ const roomBidder: typeof localBidder = {
 export class Room {
   config: Settings = defaults
   private signals: string[] = []
+  private traitor = -1
+  private jammed = ''
+  sabotage(seat: number) {
+    if (!this.game || this.game.phase !== 'INSPECT') return
+    this.game.passed[seat] = true
+    this.jammed = this.labels[seat]
+  }
   members: Member[] = []
   game: State | null = null
   private choices = new Map<number, Tool>()
@@ -28,6 +35,8 @@ export class Room {
       members: this.members,
       config: this.config,
       signals: this.signals,
+      traitor: this.traitor,
+      jammed: this.jammed,
       game: this.game,
       deadline: this.deadline,
       lastTick: this.lastTick,
@@ -95,6 +104,9 @@ export class Room {
       s.order.push(0)
       s.chat.push({ seat: 0, text: localBidder.speak(1, s.clues[0], Math.random()) })
     }
+    this.traitor =
+      s.mode === 'Traitor' ? this.members[Math.floor(Math.random() * this.members.length)].seat : -1
+    this.jammed = ''
     this.game = s
     this.choices.clear()
     this.lastLine.clear()
@@ -149,12 +161,13 @@ export class Room {
     }
     if (
       a.type === 'VOICE' &&
-      s.mode === 'Mystery Duo' &&
-      this.members.length === 2 &&
+      this.members.length >= 2 &&
       typeof a.signal === 'string' &&
       a.signal.length < 10000
     ) {
-      this.signals[seat] = a.signal
+      const to = a.to ?? 1 - seat
+      if (!Number.isInteger(to) || to === seat || !this.members.some((m) => m.seat === to)) return false
+      this.signals[seat * 4 + to] = a.signal
       return true
     }
     if (!('round' in a) || a.round !== s.round) return false
@@ -229,6 +242,7 @@ export class Room {
     const item = items[s.index]
     return {
       phase: s.phase,
+      event: s.event,
       mode: s.mode,
       venue: s.venue,
       match: s.match,
@@ -266,7 +280,20 @@ export class Room {
       index: s.opened ? s.index : -1,
       clues: (s.opened ? ids : [me]).map((i) => s.clues[i]),
       online: {
-        signal: this.signals[1 - me],
+        signal: this.signals[(1 - me) * 4 + me],
+        signals: Object.fromEntries(
+          this.members.filter((m) => m.seat !== me).map((m) => [m.seat, this.signals[m.seat * 4 + me] ?? '']),
+        ),
+        peers: this.members.map((m) => m.seat).filter((i) => i !== me),
+        secret:
+          this.traitor >= 0
+            ? s.opened
+              ? 'Traitor · ' + this.labels[this.traitor]
+              : this.traitor === me
+                ? 'Inside tip · ' + item.name
+                : 'Traitor at the table'
+            : undefined,
+        jammed: this.jammed,
         names: ids.map((i) => this.labels[i]),
         seats: ids,
         ready: ids.map((i) => !!this.members.find((m) => m.seat === i)?.ready),

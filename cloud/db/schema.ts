@@ -10,6 +10,18 @@ export const bidders = sqliteTable(
   {
     owner: text('owner').primaryKey(),
     active: text('active'),
+    coins: integer('coins').notNull().default(250),
+    vault: text('vault').notNull().default('{}'),
+    loot: text('loot').notNull().default('{}'),
+    style: integer('style').notNull().default(0),
+    day: integer('day').notNull().default(0),
+    lots: integer('lots').notNull().default(0),
+    buys: integer('buys').notNull().default(0),
+    finishes: integer('finishes').notNull().default(0),
+    season: integer('season').notNull().default(0),
+    points: integer('points').notNull().default(0),
+    seen: integer('seen').notNull().default(0),
+    cups: integer('cups').notNull().default(0),
     handle: text('handle').notNull(),
     slug: text('slug').notNull().unique(),
     look: integer('look').notNull(),
@@ -39,4 +51,32 @@ export const devices = sqliteTable(
     pending: integer('pending').notNull(),
   },
   (t) => [index('device_owner').on(t.owner), index('device_expiry').on(t.expires)],
+)
+
+export const links = sqliteTable(
+  'links',
+  {
+    a: text('a').notNull(),
+    b: text('b').notNull(),
+    sender: text('sender').notNull(),
+    accepted: integer('accepted').notNull(),
+    inviter: text('inviter'),
+    code: text('code'),
+    sent: integer('sent').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.a, t.b] }), index('link_b').on(t.b)],
+)
+export const arena = sqliteTable('arena', {
+  id: text('id').primaryKey(),
+  data: text('data').notNull(),
+  rev: integer('rev').notNull(),
+  expires: integer('expires').notNull(),
+})
+export const alerts = sqliteTable(
+  'alerts',
+  {
+    endpoint: text('endpoint').primaryKey(),
+    owner: text('owner').notNull(),
+  },
+  (t) => [index('alert_owner').on(t.owner)],
 )

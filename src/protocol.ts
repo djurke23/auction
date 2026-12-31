@@ -7,6 +7,9 @@ export type Lobby = {
   host: number
   me: number
   members: Member[]
+  watch?: import('./arenaTypes').Watch
+  pool?: string
+  target?: number
   inviteOrigin?: string
   config?: Settings
 }
@@ -19,6 +22,8 @@ export type Request =
       config?: Settings
       solo?: boolean
       ranked?: boolean
+      watch?: import('./arenaTypes').Watch
+      pool?: string
     }
   | { type: 'TOGGLE' | 'BEGIN' }
   | ({ round: number } & (
@@ -29,7 +34,7 @@ export type Request =
       | { type: 'BUY'; kind: number; target: number }
       | { type: 'LOAN' }
       | { type: 'REACT'; face: number }
-      | { type: 'VOICE'; signal: string }
+      | { type: 'VOICE'; signal: string; to?: number }
     ))
 
 export const phrases = [

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
   BookOpen,
+  Gift,
+  Swords,
   Award,
   Box,
   ChevronLeft,
@@ -21,6 +23,8 @@ import { money, tools } from './game'
 import { audio } from './audio'
 
 export type Panel =
+  | 'Arena'
+  | 'Reward vault'
   | 'Account'
   | 'Leaderboard'
   | 'Bidder Club'
@@ -95,6 +99,7 @@ function Title() {
 
 export function Menu({
   account,
+  alerts,
   blocked,
   play,
   show,
@@ -102,6 +107,7 @@ export function Menu({
   toggle,
 }: {
   account: ReturnType<typeof useAccount>
+  alerts: number
   blocked: boolean
   play: () => void
   show: (m: Panel) => void
@@ -166,9 +172,26 @@ export function Menu({
             <Users /> Multiplayer <span>2–4</span>
             <ChevronRight />
           </button>
+          {import.meta.env.VITE_TABLE_API && (
+            <div className="lobby-pair vault-links">
+              <button className="option" onClick={() => show('Reward vault')}>
+                <Gift />
+                Vault & shop
+              </button>
+              <button className="option" onClick={() => show('Arena')}>
+                <Swords />
+                Arena {alerts > 0 && <strong>({alerts})</strong>}
+              </button>
+            </div>
+          )}
           <button className="option club-link" onClick={() => show('Bidder Club')}>
             <Award />
-            Bidder Club <small>Modes · Skins · XP</small>
+            Bidder Club{' '}
+            <small>
+              {account.profile
+                ? account.profile.coins + ' coins · ' + account.profile.xp + ' XP'
+                : 'Modes · Skins · XP'}
+            </small>
           </button>
           <div className="lobby-pair guide-row">
             <button className="option guide" onClick={() => show('How to play')}>
