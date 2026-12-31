@@ -13,6 +13,10 @@ export function attach(server: Server, lanOrigin?: string) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 12500 })
   const rooms = new Map<string, Room>()
   type Client = { socket: WebSocket; seat: number; inviteOrigin?: string; alive: boolean; last: string }
+  const leases = new Map<
+    string,
+    { room: Room; code: string; seat: number; socket: WebSocket; timer?: ReturnType<typeof setTimeout> }
+  >()
   const clients = new Map<Room, Set<Client>>()
   function publish(code: string, room: Room, now: number) {
     for (const client of clients.get(room) ?? []) {
@@ -40,7 +44,8 @@ export function attach(server: Server, lanOrigin?: string) {
       return socket.destroy()
     ws.handleUpgrade(req, socket, head, (socket) => {
       let room: Room | undefined
-      let code = ''
+      let code = '',
+        leaseKey = ''
       const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(origin)
       const client: Client = {
         socket,
@@ -75,6 +80,23 @@ export function attach(server: Server, lanOrigin?: string) {
         if (!room) {
           try {
             if (a.type !== 'CREATE' && a.type !== 'JOIN') return
+            const key = typeof a.key === 'string' && /^[a-f0-9]{32}$/.test(a.key) ? a.key : ''
+            if (a.resume) {
+              const previous = leases.get(key)
+              if (!previous || previous.code !== a.code) throw new Error('Your seat has expired.')
+              clearTimeout(previous.timer)
+              const old = previous.socket
+              previous.socket = socket
+              old.close()
+              room = previous.room
+              code = previous.code
+              client.seat = previous.seat
+              leaseKey = key
+              clients.get(room)!.add(client)
+              publish(code, room, now)
+              return
+            }
+            if (key && leases.has(key)) throw new Error('Seat already taken.')
             const name = typeof a.name === 'string' ? a.name.trim() : ''
             if (!/^[\p{L}\d _-]{1,12}$/u.test(name))
               throw new Error('Use 1–12 letters, numbers, spaces, _ or -.')
@@ -88,6 +110,10 @@ export function attach(server: Server, lanOrigin?: string) {
             if (!found) throw new Error('Room not found. Check the code and try again.')
             client.seat = found.add(name, a.config)
             room = found
+            if (key) {
+              leaseKey = key
+              leases.set(key, { code, room, seat: client.seat, socket })
+            }
             rooms.set(code, room)
             if (!clients.has(room)) clients.set(room, new Set())
             clients.get(room)!.add(client)
@@ -97,21 +123,32 @@ export function attach(server: Server, lanOrigin?: string) {
             socket.close()
           }
         } else {
+          if (leaseKey && leases.get(leaseKey)?.socket !== socket) return
           room.advance(now)
           room.act(client.seat, a, now)
           publish(code, room, now)
         }
       })
-      socket.on('close', () => {
+      socket.on('close', (reason) => {
         clearTimeout(idle)
         if (!room) return
-        const now = performance.now()
-        clients.get(room)?.delete(client)
-        room.remove(client.seat, now)
-        if (!room.members.length) {
-          rooms.delete(code)
-          clients.delete(room)
-        } else publish(code, room, now)
+        const table = room
+        clients.get(table)?.delete(client)
+        const lease = leases.get(leaseKey)
+        if (lease && lease.socket !== socket) return
+        function remove() {
+          if (leaseKey) leases.delete(leaseKey)
+          const now = performance.now()
+          table.remove(client.seat, now)
+          if (!table.members.length) {
+            rooms.delete(code)
+            clients.delete(table)
+          } else publish(code, table, now)
+        }
+        if (lease && reason !== 4001) {
+          lease.timer = setTimeout(remove, 120000)
+          lease.timer.unref()
+        } else remove()
       })
     })
   })

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { styles } from './rewards'
 import { Award, Shield, MapPin, Gamepad2 } from 'lucide-react'
 import { rank, reward, type Bidder } from './ranking'
-import { modes, venues, settings, type Settings } from './rules'
+import { descriptions, modes, venues, settings, type Settings } from './rules'
 import { money, type State } from './game'
 import { ClipButton } from './Replay'
 
@@ -93,18 +93,20 @@ export function Look({ value }: { value: number }) {
     '--y': face > 1 ? '100%' : '0%',
     '--glow': cosmetic[2],
     filter:
-      special === 2
-        ? 'hue-rotate(175deg) brightness(1.35)'
-        : special === 5
-          ? 'hue-rotate(65deg) saturate(1.9)'
-          : special === 7
-            ? 'hue-rotate(270deg) saturate(2)'
-            : [
-                'none',
-                'hue-rotate(102deg)',
-                'hue-rotate(205deg) saturate(.78)',
-                'hue-rotate(-38deg) saturate(1.6)',
-              ][Math.floor(value / 12)],
+      special === 11
+        ? 'sepia(1) saturate(4) hue-rotate(-24deg)'
+        : special === 2
+          ? 'hue-rotate(175deg) brightness(1.35)'
+          : special === 5
+            ? 'hue-rotate(65deg) saturate(1.9)'
+            : special === 7
+              ? 'hue-rotate(270deg) saturate(2)'
+              : [
+                  'none',
+                  'hue-rotate(102deg)',
+                  'hue-rotate(205deg) saturate(.78)',
+                  'hue-rotate(-38deg) saturate(1.6)',
+                ][Math.floor(value / 12)],
   } as CSSProperties
   return (
     <div
@@ -116,11 +118,13 @@ export function Look({ value }: { value: number }) {
         <svg viewBox="0 0 60 60" stroke={cosmetic[2]} strokeWidth="1.6" fill="#16111f">
           <path
             d={
-              special === 1
-                ? 'M4 8 19 19 30 15 41 19 56 8 49 34 30 51 11 34Z'
-                : special === 4
-                  ? 'M4 24 8 8 22 22 30 7 38 22 52 8 56 24 49 39 30 46 11 39Z'
-                  : 'M3 19 16 14 30 20 44 14 57 19 53 32 43 38 39 49 30 43 21 49 17 38 7 32Z'
+              special === 12
+                ? 'M4 13 22 22 30 4 38 22 56 13 50 40 30 55 10 40Z'
+                : special === 1
+                  ? 'M4 8 19 19 30 15 41 19 56 8 49 34 30 51 11 34Z'
+                  : special === 4
+                    ? 'M4 24 8 8 22 22 30 7 38 22 52 8 56 24 49 39 30 46 11 39Z'
+                    : 'M3 19 16 14 30 20 44 14 57 19 53 32 43 38 39 49 30 43 21 49 17 38 7 32Z'
             }
           />
           <path
@@ -159,7 +163,7 @@ export function ModePicker({ config, change, multi }: Picker) {
       </h4>
       <div>
         {modes
-          .filter((m) => multi || !['Traitor', 'Mystery Duo'].includes(m))
+          .filter((m) => multi || !['Impostor', 'Traitor', 'Mystery Duo'].includes(m))
           .map((mode) => (
             <button
               type="button"
@@ -172,15 +176,16 @@ export function ModePicker({ config, change, multi }: Picker) {
           ))}
       </div>
       <p>
-        {config.mode === 'Classic'
-          ? 'Five rounds. Trade tricks between lots. The golden finale pays double or nothing.'
-          : config.mode === 'Sudden Death'
-            ? 'Unlimited cash. Two losses or a bomb knock you out. If everyone passes, a rotating seat buys for $100.'
-            : config.mode === 'Traitor'
-              ? 'One random player sees the item each round. Spot the liar before the reveal.'
-              : config.mode === 'Night Shift'
-                ? 'A random event changes the clock, opening bid or crate rarity each round.'
-                : 'Two friends, one wallet, different clues. Enable voice chat at the table.'}
+        {descriptions[config.mode] ??
+          (config.mode === 'Classic'
+            ? 'Five rounds. Trade tricks between lots. The golden finale pays double or nothing.'
+            : config.mode === 'Sudden Death'
+              ? 'Unlimited cash. Two losses or a bomb knock you out. If everyone passes, a rotating seat buys for $100.'
+              : config.mode === 'Traitor'
+                ? 'One random player sees the item each round. Spot the liar before the reveal.'
+                : config.mode === 'Night Shift'
+                  ? 'A random event changes the clock, opening bid or crate rarity each round.'
+                  : 'Two friends, one wallet, different clues. Enable voice chat at the table.')}
       </p>
       <h4>
         <MapPin /> Venue
@@ -257,7 +262,7 @@ export function Club({
       </div>
       <ModePicker config={config} change={change} />
       <div className="duo-note">
-        <Shield size={15} /> Mystery Duo is available in Multiplayer.
+        <Shield size={15} /> Mystery Duo, Traitor and Impostor are in Multiplayer.
       </div>
       <ClipButton />
       <button className="primary w-full" onClick={done}>

@@ -1,0 +1,146 @@
+.room .model {
+  width: 100%;
+  mask-image: linear-gradient(transparent, #000 9%, #000 82%, transparent);
+}
+.dialog .setup-picks > div:first-of-type {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.dialog .setup-picks > div:first-of-type button {
+  min-width: 0;
+  padding: 4px;
+  font-size: clamp(13px, 3.5vw, 16px);
+  line-height: 1.02;
+}
+.plant,
+.resuming {
+  position: absolute;
+  z-index: 30;
+  top: 72%;
+  max-width: 98%;
+  border: 1px solid #ec9755;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: #160f10ed;
+  font-weight: bold;
+  color: #ffc576;
+  font-size: 13px;
+}
+.plant button,
+.resuming button {
+  padding: 6px 8px;
+  background: #ffbe3920;
+  border-radius: 5px;
+  color: white;
+  margin-left: 5px;
+}
+.resuming {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 400;
+}
+@media (prefers-reduced-motion: no-preference) {
+  main:not(.reduced) .waiting-seat:not(.vacant) {
+    animation: seat-in 0.52s cubic-bezier(0.23, 1.46, 0.34, 1) backwards;
+  }
+  @keyframes seat-in {
+    from {
+      transform: perspective(520px) translateZ(-130px) rotateX(42deg);
+      opacity: 0;
+      box-shadow: 0 0 42px #ffb32a66;
+    }
+  }
+}
+
+.archive4 button,
+.archive4 select {
+  border: 1px solid #ffd58242;
+  background: #302619;
+  color: #ffd582;
+  font-weight: 700;
+  padding: 9px 12px;
+  border-radius: 8px;
+}
+.archive4 button:hover {
+  background: #684528;
+}
+.archive4 button:disabled {
+  opacity: 0.45;
+}
+.archive4 details,
+.archive4 > div {
+  background: #0c0c1199;
+  border: 1px solid #ffffff18;
+  margin: 7px 0;
+  padding: 12px;
+  border-radius: 10px;
+}
+.archive4 summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.archive4 summary b {
+  float: right;
+  color: #ffcb6b;
+}
+.archive4 small {
+  display: block;
+  margin: 5px 0 9px;
+  color: #c7c1b5;
+}
+.archive4 label,
+.shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0;
+  gap: 5px;
+}
+.shortcuts button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 14px;
+}
+.archive4 select {
+  max-width: 64%;
+  min-width: 48%;
+}
+
+.stage .earn-toast {
+  top: 73%;
+  font-size: 15px;
+  padding: 5px 12px;
+}
+.room .shaft,
+.room .motes {
+  z-index: 1;
+}
+.room .shaft {
+  background: radial-gradient(ellipse 32% 82% at 50% -8%, #ffb04250, transparent);
+  clip-path: polygon(43% 0, 57% 0, 81% 90%, 19% 90%);
+}
+.room .motes {
+  opacity: 0.58;
+}
+.room .stage:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 51% 72% at center, transparent 46%, #06040588 95%);
+}
+main:not(.reduced) .person.leading .avatar {
+  animation: bid-tell 0.32s ease-in-out alternate infinite;
+}
+@keyframes bid-tell {
+  from {
+    transform: translateY(-2px) rotate(2deg);
+  }
+  to {
+    transform: translateY(0) rotate(-2deg);
+  }
+}

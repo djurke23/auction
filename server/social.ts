@@ -1,6 +1,12 @@
 import { valid, tournament } from './arena'
 import type { DB } from './database'
-export type Push = { AUCTION_VAPID?: string }
+export type Push = {
+  APNS_KEY?: string
+  APNS_KEY_ID?: string
+  APNS_TEAM_ID?: string
+  APNS_SANDBOX?: string
+  AUCTION_VAPID?: string
+}
 const encode = (a: Uint8Array) =>
   btoa(String.fromCharCode(...a))
     .replace(/=/g, '')
@@ -28,6 +34,48 @@ function allowed(endpoint: unknown): endpoint is string {
     )
   } catch {
     return false
+  }
+}
+const native = (env: Push) => Boolean(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID)
+const iosEndpoint = (e: unknown): e is string => typeof e === 'string' && /^apns:[a-f0-9]{64,256}$/.test(e)
+async function apple(db: DB, owner: string, env: Push) {
+  if (!native(env)) return
+  const devices = await db
+    .prepare("SELECT endpoint FROM alerts WHERE owner=? AND endpoint LIKE 'apns:%' LIMIT 5")
+    .bind(owner)
+    .all<{ endpoint: string }>()
+  if (!devices.results.length) return
+  const bytes = (s: string) => new TextEncoder().encode(s)
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    new Uint8Array(decode(env.APNS_KEY!.replace(/-----[^-]+-----|\s/g, ''))),
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign'],
+  )
+  const msg =
+    encode(bytes(JSON.stringify({ alg: 'ES256', kid: env.APNS_KEY_ID }))) +
+    '.' +
+    encode(bytes(JSON.stringify({ iss: env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) })))
+  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, bytes(msg))
+  const host = env.APNS_SANDBOX === '1' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com'
+  for (const { endpoint } of devices.results) {
+    if (!iosEndpoint(endpoint)) continue
+    const r = await fetch('https://' + host + '/3/device/' + endpoint.slice(5), {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        authorization: 'bearer ' + msg + '.' + encode(new Uint8Array(signature)),
+        'apns-topic': 'com.djurke23.silentauction',
+        'apns-push-type': 'alert',
+        'apns-expiration': String(Math.floor(Date.now() / 1000) + 90),
+      },
+      body: JSON.stringify({
+        aps: { alert: 'A friend invited you to an auction. Open Arena to join.', sound: 'default' },
+      }),
+    })
+    if (r.status === 410)
+      await db.prepare('DELETE FROM alerts WHERE owner=? AND endpoint=?').bind(owner, endpoint).run()
   }
 }
 // RFC 8292. Empty pushes carry no names, invitation codes or game data.
@@ -87,7 +135,8 @@ export async function social(
   const now = Date.now()
   if (String(action).startsWith('cup')) return tournament(db, me.handle, input)
   if (action === 'subscribe' || action === 'unsubscribe') {
-    if (!allowed(endpoint) || !env.AUCTION_VAPID) return { error: 'This push provider is unavailable.' }
+    if (!(iosEndpoint(endpoint) && native(env)) && (!allowed(endpoint) || !env.AUCTION_VAPID))
+      return { error: 'This push provider is unavailable.' }
     if (action === 'subscribe') {
       await db
         .prepare(
@@ -127,7 +176,7 @@ export async function social(
         .bind(owner, code, now, a, b, now - 15000, code, now, owner)
         .run()
       if (!sent.meta.changes) return { error: 'Invite unavailable. Wait 15 seconds or check your lobby.' }
-      if (wait) wait(notify(db, other.owner, env))
+      if (wait) wait(Promise.allSettled([notify(db, other.owner, env), apple(db, other.owner, env)]))
     } else return { error: 'Check your invitation.' }
   }
   await db
@@ -142,5 +191,9 @@ export async function social(
     )
     .bind(now - 55000, owner, owner, now - 120000, now, owner, owner, owner)
     .all()
-  return { contacts: list.results, key: env.AUCTION_VAPID ? publicKey(JSON.parse(env.AUCTION_VAPID)) : null }
+  return {
+    nativePush: native(env),
+    contacts: list.results,
+    key: env.AUCTION_VAPID ? publicKey(JSON.parse(env.AUCTION_VAPID)) : null,
+  }
 }

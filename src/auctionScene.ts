@@ -1,3 +1,4 @@
+import { hall } from './hall'
 import * as T from 'three'
 import { createModel, disposeModel } from './models'
 import { items } from './items'
@@ -8,6 +9,10 @@ import { mark, shadow, ticket, wood } from './materials'
 export interface Pose {
   index: number
   gallery?: boolean
+  storage?: boolean
+  cargo?: number[]
+  venue?: string
+  collection?: boolean
   tier?: number
   golden?: boolean
   round: number
@@ -59,6 +64,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     turn = new T.Group()
   const gallery = !!current().gallery
   scene.add(base, turn)
+  if (current().collection) turn.visible = false
   if (gallery) {
     base.visible = false
     turn.visible = false
@@ -261,6 +267,9 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
   box(lock, gold, 0.48, 0.39, 0.14, 0, 0.91, 1.14, 0.045)
   box(lock, dark, 0.048, 0.14, 0.02, 0, 0.89, 1.22)
   place(lock, new T.SphereGeometry(0.055), dark, 0, 0.95, 1.225)
+  const animateHall =
+    gallery && !current().collection ? undefined : hall(scene, turn, batch, current(), rail, steel)
+  const extras: T.Group[] = []
   const key = new T.DirectionalLight(0xffecd2, 2.38)
   key.position.set(-3, 6, 4)
   const rim = new T.DirectionalLight(0xffc670, 3.7)
@@ -351,6 +360,19 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
   const warm = new T.Color(0xffffcf)
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw)
+    const state = current()
+    if (
+      document.hidden ||
+      (!dirty &&
+        !dragging &&
+        !state.opening &&
+        !state.urgent &&
+        entry === 1 &&
+        bidAge > 1 &&
+        (!state.opened || flight > 1.8) &&
+        now - last < (state.reduced ? 120 : state.opened ? 30 : 48))
+    )
+      return
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
     const p = current()
@@ -364,6 +386,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     time += dt
     const loadModel = p.index >= 0 && (p.opening || p.opened)
     if (model && (!loadModel || model.name !== items[p.index].name)) {
+      extras.splice(0).forEach(disposeModel)
       disposeModel(model)
       model = undefined
     }
@@ -371,6 +394,12 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       model = createModel(items[p.index].name)
       model.visible = false
       scene.add(model)
+      for (const i of p.cargo?.slice(1) ?? []) {
+        const extra = createModel(items[i].name)
+        extra.visible = false
+        extras.push(extra)
+        scene.add(extra)
+      }
       flight = 0
       spin = tilt = tiltGoal = 0
       dirty = true
@@ -416,7 +445,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       bidAge < 0.68 ||
       p.opening ||
       (p.opened && !p.reduced)
-    if (!slow && dt > 0) {
+    if (moving && !slow && dt > 0 && dt < 0.049) {
       total += dt
       measured++
       if (measured >= 18) {
@@ -448,12 +477,21 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     const amount = ease(flight * 1.7)
     const zoom =
       baseZoom() *
-      (1 + 0.072 * tension * tension + 0.055 * motion * Number(!gallery && p.opened) * Math.exp(-flight * 7))
+      (1 + 0.205 * tension * tension + 0.055 * motion * Number(!gallery && p.opened) * Math.exp(-flight * 7))
     if (Math.abs(zoom - camera.zoom) > 0.0001) {
       camera.zoom = zoom
       camera.updateProjectionMatrix()
     }
-    turn.scale.setScalar(1 - 0.41 * amount)
+    if (animateHall) {
+      const orbit =
+        motion *
+        (0.36 * Math.sin(time * 0.48) + 0.92 * tension + 0.92 * Math.exp(-flight * 6) * Number(p.opened))
+      camera.position.set(orbit, 4.45 - tension * 0.92, 12.2)
+      camera.lookAt(0, 0.89 + 0.12 * tension, 0)
+      animateHall(p, time, tension, flight, kick, camera.aspect)
+    }
+    body.visible = !p.storage
+    turn.scale.setScalar(p.storage ? 1 - 0.16 * amount : 1 - 0.41 * amount)
     // The lid clears the mouth first. The item follows a gravity arc, then
     // settles into a slower hover while pointer input controls its yaw and pitch.
     if (model && p.opened) {
@@ -465,16 +503,24 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       const altitude = 1.11 + 1.22 * lift - 0.235 * (1 - Math.cos(settle * 9) * Math.exp(-settle * 6)) + bob
       const spinIn = ease(t / 0.94)
       const launch = gallery ? ease(flight * 3.2) : ease(t / 0.64)
-      const modelScale = gallery ? 3.32 : 1.69
+      const modelScale = p.storage || p.collection ? 1.41 : gallery ? 3.32 : 1.69
       const jump = gallery ? 0 : Math.sin(pi * rise)
       if (!dragging && flight > (gallery ? 0.35 : 1.15)) spin += dt * motion * (gallery ? 0.55 : 0.79)
       model.visible = launch > 0
       model.scale.setScalar(modelScale * launch)
       model.position.set(0, gallery ? 0.92 + bob : altitude, gallery ? 0 : jump * 0.49)
+      if (p.collection) model.position.y = 1.63 + bob
+      extras.forEach((other, i) => {
+        const reveal = ease(Math.max(0, flight - 0.12 * (i + 1)) * 1.9)
+        other.visible = reveal > 0
+        other.position.set((i % 2 ? 1 : -1) * 1.54 * reveal, 1.34 + bob + 0.46 * Math.sin(reveal * pi), 0.24)
+        other.scale.setScalar(reveal * 1.12)
+        other.rotation.set(tilt, yaw + spin + reveal * pi * 2, 0, 'YXZ')
+      })
       const rotation = gallery ? -0.64 * (1 - launch) : -2 * pi * (1 - spinIn)
       model.rotation.set(tilt - 0.1 + 0.36 * jump, yaw + rotation + spin, 0.29 * jump, 'YXZ')
     }
-    flare.visible = !gallery && p.opened && !p.reduced
+    flare.visible = !p.collection && !gallery && p.opened && !p.reduced
     wave.visible = flare.visible && flight < 0.65
     if (flare.visible) {
       flare.rotation.y = time * 0.39
@@ -482,7 +528,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       flareMaterial.uniforms.power.value = 0.49 + Math.exp(-flight * 4) * 2.1
       waveMaterial.color.set(p.color)
       waveMaterial.opacity = Math.max(0, 1 - flight / 0.65)
-      wave.scale.setScalar(0.26 + flight * 6)
+      wave.scale.setScalar(0.26 + flight * (4 + (p.tier ?? 0) * 1.5))
     }
 
     const bounce =
@@ -490,7 +536,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
         ? 1.25 * (1 - (entry / 0.55) ** 2)
         : (0.105 * Math.abs(Math.sin((entry - 0.55) * 14)) * (1 - entry)) / 0.45
     body.position.y = bounce
-    lid.visible = flight < 0.67
+    lid.visible = !p.storage && !p.opened
     lid.position.set(
       flight * 3,
       1.691 + bounce + flight * (10 - 5 * flight) + tension * Math.abs(Math.sin(time * 36)) * 0.044,
@@ -528,6 +574,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     canvas.removeEventListener('keydown', keydown)
     const materials = new Set<T.Material>()
     scene.traverse((o) => {
+      if (o instanceof T.InstancedMesh) o.dispose()
       if (o instanceof T.Mesh) {
         o.geometry.dispose()
         materials.add(o.material)

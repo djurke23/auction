@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { Store, X, ShieldCheck, LockKeyhole, Eye, AlertTriangle } from 'lucide-react'
 import { money, result, type Action, type State } from './game'
-import { faces, tricks, loanAvailable, team, golden, sudden, tiers, hues } from './rules'
+import { scale, faces, tricks, loanAvailable, team, golden, sudden, tiers, hues } from './rules'
 import { names } from './bidders'
 import { ClipButton } from './Replay'
 import { audio } from './audio'
@@ -10,7 +10,7 @@ import { Look } from './Profile'
 const label = (s: State, i: number) => (s.online?.names ?? names)[i]
 type Props = { s: State; send: Dispatch<Action> }
 export function Market({ s, send }: Props) {
-  const [target, choose] = useState(s.mode === 'Mystery Duo' ? 2 : 1)
+  const [target, choose] = useState([1, 2, 3].find((i) => !team(s, 0, i)) ?? 1)
   const ref = useRef<HTMLDialogElement>(null)
   const { over } = result(s)
   const order = s.orders[0]
@@ -70,9 +70,9 @@ export function Market({ s, send }: Props) {
                 <strong>
                   {order?.kind === kind
                     ? 'Bought'
-                    : s.cash[0] <= t.price
-                      ? money(Math.ceil(t.price * 1.5)) + ' debt'
-                      : money(t.price)}
+                    : s.cash[0] <= t.price * scale(s)
+                      ? money(Math.ceil(t.price * scale(s) * 1.5)) + ' debt'
+                      : money(t.price * scale(s))}
                 </strong>
               </button>
             )

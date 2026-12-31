@@ -3,6 +3,7 @@ import { score, standings, team } from './rules'
 
 export type Stats = { xp: number; games: number; wins: number; best: number; won: number; gain: number }
 export type Bidder = Stats & {
+  elo?: number
   style?: number
   coins?: number
   cups?: number
@@ -12,7 +13,27 @@ export type Bidder = Stats & {
 }
 export type Account = { signed: boolean; linked: boolean; profile: Bidder | null }
 export type Ranked = Bidder & { starred: number; mine: number }
-export const metrics = { xp: 'XP', wins: 'Wins', best: 'Best profit' }
+export type LotLog = {
+  round: number
+  items: number[]
+  seat: number | null
+  price: number
+  value: number
+  net: number
+  badge: string
+}
+export type MatchLog = {
+  ended: number
+  mode: string
+  venue: string
+  names: string[]
+  cash: number[]
+  seat: number
+  logs: LotLog[]
+  delta?: number
+  forfeit: boolean
+}
+export const metrics = { elo: 'Elo', xp: 'XP', wins: 'Wins', best: 'Best profit' }
 export type Metric = keyof typeof metrics
 export function rank(xp: number) {
   const level = 1 + Math.floor(xp / 200)

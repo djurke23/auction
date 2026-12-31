@@ -157,7 +157,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CODE_SIGN_ENTITLEMENTS = Auction/Push.entitlements;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) AUCTION_PUSH";
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Silent Auction";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk to other bidders at your table when you turn on voice chat.";
@@ -165,7 +167,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 3.0;
+				MARKETING_VERSION = 4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.djurke23.silentauction;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
@@ -181,7 +183,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CODE_SIGN_ENTITLEMENTS = Auction/Push.entitlements;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) AUCTION_PUSH";
+				CURRENT_PROJECT_VERSION = 4;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Silent Auction";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Talk to other bidders at your table when you turn on voice chat.";
@@ -189,7 +193,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 3.0;
+				MARKETING_VERSION = 4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.djurke23.silentauction;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;

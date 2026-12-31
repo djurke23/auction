@@ -85,8 +85,10 @@ export function useReplay(s: State) {
       }
       line('SILENT AUCTION', 93, 64, '#ffbd40')
       line('LOT ' + s.round + '   /   ' + s.venue.toUpperCase(), 141, 27)
-      const h = (576 * source.height) / Math.max(1, source.width)
-      if (source.width && source.height) c.drawImage(source, 0, 465 - h / 2, 576, h)
+      const width = Math.min(source.width, source.height * 1.08)
+      const h = (576 * source.height) / Math.max(1, width)
+      if (source.width && source.height)
+        c.drawImage(source, (source.width - width) / 2, 0, width, source.height, 0, 465 - h / 2, 576, h)
       const who =
         s.leader === null
           ? 'NO SALE'

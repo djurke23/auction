@@ -29,9 +29,12 @@ import {
   type Reward,
 } from './rewards'
 import './vault.css'
+import { History, Exchange } from './Exchange'
+import { limited, recipes, resale } from './rewards'
 const tabs = ['Inventory', 'Shop', 'Daily', 'Battle Pass', 'Trophies']
 const icons = [Archive, ShoppingBag, CalendarCheck, Ticket, Trophy]
 const preview = (): Wallet => ({
+  materials: 0,
   xp: 0,
   wins: 0,
   games: 0,
@@ -126,6 +129,9 @@ export function Vault({
   reduced: boolean
 }) {
   const [w, set] = useState(preview)
+  const [section, view] = useState('')
+  const [confirmSale, selling] = useState(false)
+  const finds = Object.keys(w.loot).map(Number)
   const [tab, open] = useState(0)
   const [busy, wait] = useState(!!a.profile)
   const [error, fail] = useState('')
@@ -143,6 +149,10 @@ export function Vault({
     fail('')
     try {
       const data = await api<{ wallet: Wallet; prize?: Reward }>(action, { id })
+      if (action === 'sell') {
+        inspect(undefined)
+        selling(false)
+      }
       pick(undefined)
       if (action !== 'wallet') void a.request('me', {}, true)
       if (data.prize?.sector !== undefined && !reduced) {
@@ -260,6 +270,8 @@ export function Vault({
               key={title}
               aria-pressed={i === tab}
               onClick={() => {
+                view('')
+                selling(false)
                 open(i)
                 pick(undefined)
                 inspect(undefined)
@@ -284,16 +296,62 @@ export function Vault({
       <div className="vault-body" key={tab}>
         {tab === 0 && (
           <>
-            {item !== undefined ? (
+            {section ? (
               <>
-                <button className="row-back" onClick={() => inspect(undefined)}>
+                <button className="row-back" onClick={() => view('')}>
+                  <ChevronLeft />
+                  Inventory
+                </button>
+                {section === 'Showroom' ? (
+                  <Gallery reduced={reduced} start={finds[0]} collection={finds} />
+                ) : section === 'Trades' ? (
+                  <Exchange owned={finds} refresh={() => act('wallet')} />
+                ) : (
+                  <History elo={p?.elo ?? 1200} />
+                )}
+              </>
+            ) : item !== undefined ? (
+              <>
+                <button
+                  className="row-back"
+                  onClick={() => {
+                    inspect(undefined)
+                    selling(false)
+                  }}
+                >
                   <ChevronLeft size={18} />
                   My finds
                 </button>
                 <Gallery reduced={reduced} start={item} fixed />
+                <div className="archive4">
+                  <p>
+                    {w.loot[item]} owned · {w.materials} shards
+                  </p>
+                  <button disabled={busy} onClick={() => (confirmSale ? act('sell', item) : selling(true))}>
+                    {confirmSale ? 'Confirm sale' : 'Sell one'} · {resale(item)} coins
+                  </button>{' '}
+                  {confirmSale ? (
+                    <button onClick={() => selling(false)}>Cancel</button>
+                  ) : (
+                    <button disabled={busy || w.loot[item] < 2} onClick={() => act('salvage', item)}>
+                      Recycle duplicate · +1 shard
+                    </button>
+                  )}
+                </div>
               </>
             ) : (
               <>
+                <div className="archive4 shortcuts">
+                  {['Showroom', 'Trades', 'History'].map((name) => (
+                    <button
+                      key={name}
+                      disabled={name === 'Showroom' && !finds.length}
+                      onClick={() => (p ? view(name) : signIn())}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
                 <h4>
                   My styles <span>{owned.length} owned</span>
                 </h4>
@@ -357,6 +415,33 @@ export function Vault({
                 Midnight shop<span>Permanent styles</span>
               </h4>
               <div className="relic-grid">{[1, 2, 3, 4, 5, 6].map(card)}</div>
+              <h4>
+                Limited edition<span>{month} UTC</span>
+              </h4>
+              <div className="relic-grid">{card(limited(w.season))}</div>
+              <h4>
+                Workshop<span>{w.materials} shards</span>
+              </h4>
+              <p>Recycle duplicates in Inventory to craft these styles.</p>
+              <div className="relic-grid">
+                {[11, 12].map((i) =>
+                  owned.includes(i) ? (
+                    card(i)
+                  ) : (
+                    <button
+                      key={i}
+                      className="relic"
+                      style={tint(styles[i][2])}
+                      disabled={busy || w.materials < recipes[i]}
+                      onClick={() => act('craft', i)}
+                    >
+                      <Look value={look + i * 48} />
+                      <strong>{styles[i][0]}</strong>
+                      <span>Craft · {recipes[i]} shards</span>
+                    </button>
+                  ),
+                )}
+              </div>
               <p>
                 Earn 5 coins per lot, 15 on a profitable buy. Finish for 15 or win for 50. Coins never affect
                 bids.

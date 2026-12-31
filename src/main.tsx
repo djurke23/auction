@@ -1,3 +1,4 @@
+import { haptic } from './native'
 import { Vault } from './Vault'
 import { Arena, useSocial, params } from './Arena'
 import { Venue } from './Venue'
@@ -49,13 +50,26 @@ import './style.css'
 import './menu.css'
 import './online.css'
 import './expansion.css'
+import './four.css'
 import { AccountPanel, Leaderboard, useAccount } from './Account'
 import type { Bidder } from './ranking'
 import { Market, TableFX, useDrama } from './Drama'
 import { DuoVoice } from './DuoVoice'
 import { award, Club, Look, Progress, readSetup, save } from './Profile'
 import { ClipButton, useReplay } from './Replay'
-import { balance, faces, golden, minPrice, score, standings, team, sudden, hues } from './rules'
+import {
+  raises,
+  rounds,
+  balance,
+  faces,
+  golden,
+  minPrice,
+  score,
+  standings,
+  team,
+  sudden,
+  hues,
+} from './rules'
 import { Multiplayer, useRoom, inviteCode } from './Multiplayer'
 import { phrases } from './protocol'
 import { Tour, previewBid } from './Tour'
@@ -69,7 +83,8 @@ const info: Record<Tool, string> = {
 const colors = ['#ffbe39', '#ff6066', '#bf90ff', '#51d6ac']
 const portrait = (i: number) =>
   ({ '--accent': colors[i], '--x': i % 2 ? '100%' : '0%', '--y': i > 1 ? '100%' : '0%' }) as CSSProperties
-const playerNames = (s: State) => s.online?.names ?? names
+const playerNames = (s: State) =>
+  s.online?.names ?? (s.mode === 'Boss Auction' ? [...names.slice(0, 3), 'Baron'] : names)
 const avatarFor = (s: State, i: number) => portrait(s.online?.seats[i] ?? i)
 
 function Counter({ value }: { value: number }) {
@@ -104,7 +119,10 @@ function Bidders({ s }: { s: State }) {
           >
             <Look value={s.looks[i]} />
             <div className="person-info">
-              <b title={name}>{s.online && i === 0 ? 'You' : name}</b>
+              <b title={name}>
+                {s.teams ? (s.teams[i] === 0 ? 'A · ' : 'B · ') : ''}
+                {s.online && i === 0 ? 'You' : name}
+              </b>
               <strong>
                 {sudden(s) ? (
                   s.strikes[i] >= 2 ? (
@@ -345,13 +363,13 @@ function Controls({ s, send }: { s: State; send: Send }) {
                 ? 'Sitting out'
                 : golden(s)
                   ? 'Half wallet'
-                  : s.mode === 'Mystery Duo'
+                  : s.teams || s.mode === 'Mystery Duo'
                     ? 'Team bid'
                     : 'Starting bid'
               : s.passed[0]
                 ? 'Passed'
                 : team(s, 0, s.leader)
-                  ? s.mode === 'Mystery Duo'
+                  ? s.teams || s.mode === 'Mystery Duo'
                     ? 'Team leads'
                     : 'You lead'
                   : s.leader === null
@@ -386,7 +404,7 @@ function Controls({ s, send }: { s: State; send: Send }) {
             ) : (
               <span className="remaining">{pad(Math.ceil(s.time / 1000))}s</span>
             )}
-            {[50, 100, 250].map((n) => (
+            {raises(s).map((n) => (
               <button
                 key={n}
                 className="bid"
@@ -521,7 +539,7 @@ function End({
             : tie
               ? 'It’s a tie!'
               : order[0] === 0
-                ? s.mode === 'Mystery Duo'
+                ? s.teams || s.mode === 'Mystery Duo'
                   ? 'Team wins!'
                   : 'You win!'
                 : playerNames(s)[order[0]] + ' wins!'}
@@ -545,7 +563,7 @@ function End({
                 : '#' + (order.findIndex((k) => score(s, k) === score(s, i)) + 1)}
             </span>
             <Look value={s.looks[i]} />
-            <b>{s.mode === 'Mystery Duo' && i === 0 ? 'Your duo' : playerNames(s)[i]}</b>
+            <b>{(s.teams || s.mode === 'Mystery Duo') && i === 0 ? 'Your team' : playerNames(s)[i]}</b>
             <strong className="ml-auto">
               {sudden(s)
                 ? s.strikes[i] >= 2
@@ -588,8 +606,22 @@ function setting(name: string) {
     return null
   }
 }
+function restoreSolo() {
+  try {
+    const save = JSON.parse(setting('solo4') ?? 'null')
+    if (
+      !location.search &&
+      save?.expires > Date.now() &&
+      !save.state.online &&
+      ['INSPECT', 'BIDDING', 'REVEAL'].includes(save.state.phase) &&
+      items[save.state.index]
+    )
+      return { ...save.state, paused: false } as State
+  } catch {}
+  return initial(deal())
+}
 function App() {
-  const [solo, local] = useReducer(reducer, undefined, () => initial(deal()))
+  const [solo, local] = useReducer(reducer, undefined, restoreSolo)
   const account = useAccount()
   const { profile } = account
   const room = useRoom(profile?.handle)
@@ -678,6 +710,30 @@ function App() {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [menu, !!room.frame, room.connecting, account.busy])
+  useEffect(() => {
+    if (
+      !room.frame &&
+      !room.connecting &&
+      !account.busy &&
+      !account.error &&
+      menu &&
+      !params.has('watch') &&
+      !params.has('account') &&
+      !params.has('friends')
+    )
+      room.restore()
+  }, [account.busy, profile?.handle, account.error])
+  const checkpoint = useRef(0)
+  useEffect(() => {
+    if (tour >= 0 || live || room.frame) return
+    if (['MENU', 'GAME_OVER'].includes(solo.phase)) {
+      save('solo4', null)
+      return
+    }
+    if (solo.phase === 'BIDDING' && Date.now() - checkpoint.current < 350) return
+    checkpoint.current = Date.now()
+    save('solo4', { state: solo, expires: Date.now() + 86400000 })
+  }, [solo, live, tour])
   const lastPhase = useRef(s.phase)
   const dialog = useRef<HTMLDialogElement>(null)
   function startRanked() {
@@ -713,6 +769,7 @@ function App() {
   }, [bidding, opening, s.paused, !!live, tour])
   useEffect(() => {
     if (s.phase === 'REVEAL' && lastPhase.current !== 'REVEAL') {
+      if (!reduce) haptic('slam')
       audio.play('gavel', 0.75 + Math.min(1.2, s.price / 700))
       audio.play('creak')
     }
@@ -720,6 +777,7 @@ function App() {
   }, [s.phase])
   useEffect(() => {
     if (!s.opened) return
+    if (!reduce) haptic(boom || net < 0 ? 'loss' : 'win')
     if (boom) {
       audio.play('boom')
       return
@@ -729,7 +787,10 @@ function App() {
     return () => clearTimeout(id)
   }, [s.opened])
   useEffect(() => {
-    if (bidding && s.leader !== null) audio.play('metal', 0.6)
+    if (bidding && s.leader !== null) {
+      audio.play('metal', 0.6)
+      if (s.leader === 0 && !reduce) haptic('bid')
+    }
   }, [s.price, s.leader, bidding])
   useEffect(() => {
     if (bidding && tour < 0) {
@@ -773,8 +834,14 @@ function App() {
         if (btn && !(e.relatedTarget instanceof Node && btn.contains(e.relatedTarget))) audio.play('hover')
       }}
     >
+      {room.offline && (
+        <div role="status" className="resuming">
+          Reconnecting… <button onClick={home}>Leave</button>
+        </div>
+      )}
       {menu ? (
         <Menu
+          mode={config.mode}
           account={account}
           alerts={social.count}
           blocked={account.busy || room.connecting}
@@ -795,12 +862,15 @@ function App() {
               </h1>
               <div className="round">
                 <div>
-                  Round <strong>{pad(s.round)}</strong> <span>{sudden(s) ? '· KO' : '/ 05'}</span>
+                  Round <strong>{pad(s.round)}</strong>{' '}
+                  <span>{sudden(s) ? '· KO' : rounds(s) === Infinity ? '· ∞' : '/ ' + pad(rounds(s))}</span>
                 </div>
                 <div className="bars">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <i key={n} className={n <= s.round ? 'on' : ''} />
-                  ))}
+                  {Array.from({ length: Number.isFinite(rounds(s)) ? rounds(s) : 0 }, (_, i) => i + 1).map(
+                    (n) => (
+                      <i key={n} className={n <= s.round ? 'on' : ''} />
+                    ),
+                  )}
                 </div>
               </div>
               <nav className="flex items-center">
@@ -821,7 +891,20 @@ function App() {
             <div className="stage">
               <Venue place={s.venue} />
               <TableFX s={s} />
+              {s.online?.impostor && (
+                <div className="plant">
+                  Mislead{' '}
+                  {[1, 2, 3].map((target) => (
+                    <button key={target} onClick={() => room.post({ type: 'FAKE', target, round: s.round })}>
+                      {playerNames(s)[target]}
+                    </button>
+                  ))}
+                </div>
+              )}
               <Stage
+                venue={s.venue}
+                storage={s.mode === 'Storage Wars'}
+                cargo={s.cargo}
                 tier={s.tier}
                 golden={golden(s)}
                 round={s.round}
@@ -855,7 +938,7 @@ function App() {
                 </div>
               )}
               {s.opened && s.phase !== 'GAME_OVER' && <Market s={s} send={send} />}
-              {(s.event || s.online?.secret || s.online?.jammed) && (
+              {((!s.opened && s.event) || s.online?.secret || s.online?.jammed) && (
                 <div className="table-event">
                   {s.online?.secret || s.event || s.online?.jammed + ' · Audience forced pass'}
                 </div>
@@ -969,6 +1052,7 @@ function App() {
           <button className="icon close" aria-label="Close" onClick={() => show(null)}>
             <X />
           </button>
+          {room.offline && <p role="status">Reconnecting to your seat…</p>}
           <h3>{modal === 'Multiplayer' && room.frame ? 'Room lobby' : modal}</h3>
           {live && <p className="network-warning">Live room · The clock keeps running.</p>}
           {modal === 'Reward vault' ? (
@@ -1049,8 +1133,8 @@ function App() {
                 has a secret. Every bidder has a reason to lie.
               </p>
               <p>
-                Five rounds, {items.length} possible finds and one tool per round. All money is fictional.
-                Solo play works offline. Multiplayer needs a shared server.
+                Version 4.0 · 12 modes, {items.length} possible finds and one tool per round. All money is
+                fictional. Solo play works offline. Multiplayer needs a shared server.
               </p>
               <button className="primary w-full" onClick={() => show('How to play')}>
                 How to play

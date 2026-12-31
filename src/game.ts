@@ -1,4 +1,6 @@
 import {
+  rounds,
+  scale,
   sudden,
   golden,
   team,
@@ -32,6 +34,7 @@ export type Online = {
   signal?: string
   peers?: number[]
   signals?: Record<number, string>
+  impostor?: boolean
   secret?: string
   jammed?: string
   cup?: string
@@ -39,6 +42,10 @@ export type Online = {
   reading?: Pick<Item, 'soundClue' | 'weight'>
 }
 export type State = Deal & {
+  cargo?: number[]
+  teams?: number[]
+  humans?: number[]
+  bombRound?: number
   online?: Online
   event?: string
   mode: Mode
@@ -141,7 +148,7 @@ export function initial(d: Deal, prev?: State, config: Settings = defaults): Sta
     },
     prev,
   )
-  if (golden(lot) || lot.faked.some(Boolean))
+  if (lot.index !== d.index || golden(lot) || lot.faked.some(Boolean))
     lot.chat = lot.order.map((seat) => ({
       seat,
       text: localBidder.speak(seat, lot.clues[seat], Math.random()),
@@ -151,12 +158,20 @@ export function initial(d: Deal, prev?: State, config: Settings = defaults): Sta
 export function result(s: State) {
   const base = items[s.index],
     sold = s.leader !== null
+  const value = (i: number) =>
+    Math.round(items[i].actualValue * (items[i].actualValue > 0 ? 1 + s.tier * 0.1 : 1) * scale(s))
   const actualValue = golden(s)
     ? base.actualValue > 0
       ? s.price * 2
       : 0
-    : Math.round(base.actualValue > 0 ? base.actualValue * (1 + s.tier * 0.1) : base.actualValue)
-  const item = { ...base, actualValue }
+    : (s.cargo ?? [s.index]).reduce((n, i) => n + value(i), 0)
+  const item = {
+    ...base,
+    actualValue,
+    ...(s.cargo
+      ? { name: 'Locker ' + pad(s.round), revealReaction: s.cargo.map((i) => items[i].name).join(' · ') }
+      : {}),
+  }
   const loss = sold ? actualValue - s.price : 0
   const covered =
     sold && s.insured.some((yes, i) => yes && team(s, i, s.leader)) && loss < 0 && !item.explodes
@@ -182,7 +197,9 @@ export function result(s: State) {
     badge: covered ? 'INSURED' : badge,
     over: sudden(s)
       ? s.strikes.filter((v) => v < 2).length <= 1
-      : s.round === 5 || boom || s.cash.some((n) => n <= 0),
+      : s.mode === 'Endless Auction'
+        ? (s.humans ?? [0]).some((i) => s.cash[i] <= 0 || (boom && s.leader === i))
+        : s.round >= rounds(s) || boom || s.cash.some((n) => n <= 0),
   }
 }
 export function bid(s: State, seat: number, amount: number): State {
@@ -230,13 +247,20 @@ export function tick(s: State, ms: number, r: number, bots: Bidder): State {
     t.turn++
     t.nextBot = elapsed + (!t.passed[seat] && !team(t, seat, t.leader) ? 1250 + r * 800 : 320)
     if (!t.passed[seat] && !team(t, seat, t.leader)) {
+      const factor = scale(t) * (t.cargo ? 1.8 : t.mode === 'Boss Auction' && seat === 3 ? 1.5 : 1)
       const { raise, line } = bots.decide(
-        { seat, cash: balance(t, seat), price: minPrice(t, seat), leader: t.leader, time: t.time },
+        {
+          seat,
+          cash: balance(t, seat) / factor,
+          price: minPrice(t, seat) / factor,
+          leader: t.leader,
+          time: t.time,
+        },
         t.clues[seat],
         r,
       )
       if (line) t.chat = [...t.chat.slice(-2), { seat, text: line }]
-      if (raise) t = bid(t, seat, raise)
+      if (raise) t = bid(t, seat, Math.round(raise * factor))
       else t.passed = t.passed.map((p, i) => i === seat || p)
     }
   }
@@ -244,8 +268,7 @@ export function tick(s: State, ms: number, r: number, bots: Bidder): State {
   return t
 }
 export function reducer(s: State, a: Action): State {
-  if (a.type === 'CONFIG' && s.phase === 'MENU')
-    return { ...s, mode: a.config.mode, venue: a.config.venue, looks: [a.config.look, 1, 2, 3] }
+  if (a.type === 'CONFIG' && s.phase === 'MENU') return initial(deal(), undefined, a.config)
   if (a.type === 'HOME') return initial(a.deal)
   if (a.type === 'RESTART')
     return {

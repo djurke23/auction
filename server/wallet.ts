@@ -1,4 +1,16 @@
-import { goals, styles, dayOf, seasonOf, wheel, type Wallet, type Reward } from '../src/rewards'
+import { items } from '../src/items'
+import {
+  recipes,
+  limited,
+  resale,
+  goals,
+  styles,
+  dayOf,
+  seasonOf,
+  wheel,
+  type Wallet,
+  type Reward,
+} from '../src/rewards'
 import type { DB } from './database'
 
 type Row = Omit<Wallet, 'vault' | 'loot'> & { vault: string; loot: string }
@@ -19,7 +31,7 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
   for (let attempt = 0; attempt < 5; attempt++) {
     const row = await db
       .prepare(
-        'SELECT xp,games,wins,won,best,gain,coins,style,loot,day,season,points,lots,buys,finishes,cups,vault FROM bidders WHERE owner=?',
+        'SELECT materials,xp,games,wins,won,best,gain,coins,style,loot,day,season,points,lots,buys,finishes,cups,vault FROM bidders WHERE owner=?',
       )
       .bind(owner)
       .first<Row>()
@@ -29,7 +41,24 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     const { action, id } = input
     let prize: Reward | undefined
     if (action === 'wallet') return { wallet: w }
-    if (action === 'spin') {
+    if (
+      (action === 'sell' || action === 'salvage') &&
+      typeof id === 'number' &&
+      Number.isInteger(id) &&
+      items[id]
+    ) {
+      if (!(w.loot[id] > 0)) return { error: 'This item is no longer in your collection.' }
+      if (action === 'salvage') {
+        if (w.loot[id] < 2) return { error: 'Only duplicates can be dismantled.' }
+        w.materials++
+      } else prize = { label: items[id].name + ' sold', coins: resale(id) }
+      if (--w.loot[id] === 0) delete w.loot[id]
+    } else if (action === 'craft' && typeof id === 'number' && recipes[id]) {
+      if (w.materials < recipes[id] || v.owned.includes(id)) return { error: 'Recipe unavailable.' }
+      w.materials -= recipes[id]
+      v.owned.push(id)
+      prize = { label: styles[id][0], style: id, coins: 0 }
+    } else if (action === 'spin') {
       if (v.spin === w.day) return { error: 'Come back tomorrow for another spin.' }
       v.spin = w.day
       v.sector = crypto.getRandomValues(new Uint8Array(1))[0] % wheel.length
@@ -54,7 +83,7 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     ) {
       if (action === 'purchase') {
         const cost = styles[id][3]
-        if (!cost || cost > w.coins || v.owned.includes(id))
+        if ((id >= 13 && id !== limited(w.season)) || !cost || cost > w.coins || v.owned.includes(id))
           return { error: 'Purchase unavailable. Check your balance and inventory.' }
         w.coins -= cost
         v.owned.push(id)
@@ -67,9 +96,22 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     w.coins += prize?.coins ?? 0
     const write = await db
       .prepare(
-        'UPDATE bidders SET coins=?,vault=?,style=? WHERE owner=? AND vault=? AND coins=? AND style=? AND xp=?',
+        'UPDATE bidders SET coins=?,vault=?,style=?,loot=?,materials=? WHERE owner=? AND vault=? AND coins=? AND style=? AND xp=? AND loot=? AND materials=?',
       )
-      .bind(w.coins, JSON.stringify(v), w.style, owner, row.vault, row.coins, row.style, row.xp)
+      .bind(
+        w.coins,
+        JSON.stringify(v),
+        w.style,
+        JSON.stringify(w.loot),
+        w.materials,
+        owner,
+        row.vault,
+        row.coins,
+        row.style,
+        row.xp,
+        row.loot,
+        row.materials,
+      )
       .run()
     if (write.meta.changes) return { wallet: w, prize }
   }

@@ -1,8 +1,9 @@
+import { exchange } from './exchange'
 import { wallet } from './wallet'
 import type { DB } from './database'
 import type { Bidder, Ranked } from '../src/ranking'
 
-const fields = 'handle,look,xp,games,wins,won,best,gain'
+const fields = 'handle,look,xp,games,wins,won,best,gain,elo'
 const json = (data: unknown, status = 200, cookie?: string) =>
   Response.json(data, {
     status,
@@ -53,13 +54,14 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
   const { action, look, handle } = input
   const now = Date.now()
   if (action === 'board') {
-    const metric = input.metric === 'wins' || input.metric === 'best' ? input.metric : 'xp'
+    const metric =
+      input.metric === 'elo' || input.metric === 'wins' || input.metric === 'best' ? input.metric : 'xp'
     const q = typeof input.q === 'string' ? input.q.trim().toLowerCase().slice(0, 12) : ''
     // Compute global places before filtering. Always include the current bidder.
     const rows = await db
       .prepare(
         `WITH ladder AS (
-      SELECT handle,look+style*48 AS look,xp,games,wins,won,best,gain,slug,owner=? AS mine,
+      SELECT handle,look+style*48 AS look,xp,games,wins,won,best,gain,elo,slug,owner=? AS mine,
         rank() OVER(ORDER BY ${metric} DESC) AS place,
         EXISTS(SELECT 1 FROM rivals r WHERE r.owner=? AND r.slug=b.slug) AS starred
       FROM bidders b WHERE xp>0
@@ -99,7 +101,16 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
     return action === 'me'
       ? json({ signed: false, linked: false, profile: null })
       : error('Sign in to continue.', 401)
-  if (['wallet', 'claim', 'spin', 'equip', 'purchase'].includes(String(action)))
+  if (['offers', 'acceptOffer', 'cancelOffer', 'offer'].includes(String(action)))
+    return json(await exchange(db, owner, input))
+  if (action === 'history') {
+    const rows = await db
+      .prepare('SELECT ended,data FROM history WHERE owner=? ORDER BY ended DESC LIMIT 25')
+      .bind(owner)
+      .all<{ ended: number; data: string }>()
+    return json({ matches: rows.results.map((row) => ({ ...JSON.parse(row.data), ended: row.ended })) })
+  }
+  if (['sell', 'salvage', 'craft', 'wallet', 'claim', 'spin', 'equip', 'purchase'].includes(String(action)))
     return json(await wallet(db, owner, input))
   if (action === 'register' || action === 'look') {
     if (typeof look !== 'number' || !Number.isInteger(look) || look < 0 || look > 47)

@@ -1,4 +1,4 @@
-import { minPrice, team, defaults, settings, faces, borrow, buy, type Settings } from '../src/rules'
+import { raises, minPrice, team, defaults, settings, faces, borrow, buy, type Settings } from '../src/rules'
 import { bid, deal, initial, reducer, result, tick, tools, type State, type Tool } from '../src/game'
 import { names, localBidder } from '../src/bidders'
 import { items } from '../src/items'
@@ -16,6 +16,7 @@ export class Room {
   private signals: string[] = []
   private traitor = -1
   private jammed = ''
+  private planted = false
   sabotage(seat: number) {
     if (!this.game || this.game.phase !== 'INSPECT') return
     this.game.passed[seat] = true
@@ -36,6 +37,7 @@ export class Room {
       config: this.config,
       signals: this.signals,
       traitor: this.traitor,
+      planted: this.planted,
       jammed: this.jammed,
       game: this.game,
       deadline: this.deadline,
@@ -60,6 +62,8 @@ export class Room {
     if (!this.members.length) this.config = settings(config)
     if (this.config.mode === 'Mystery Duo' && this.members.length >= 2)
       throw new Error('This Duo already has two partners.')
+    if (this.config.mode === 'Boss Auction' && this.members.length >= 3)
+      throw new Error('The Baron reserves seat four.')
     if (this.game) throw new Error('This auction is already in progress.')
     if (this.members.length >= 4) throw new Error('Room full. All four seats are taken.')
     if (this.members.some((m) => m.name.toLowerCase() === name.toLowerCase()))
@@ -90,6 +94,7 @@ export class Room {
     const prev = this.game
     const s = initial(deal(prev?.previous), prev ?? undefined, this.config)
     s.phase = 'INSPECT'
+    s.humans = this.members.map((m) => m.seat)
     if (!prev) {
       this.signals = []
       s.looks = seats.map((i) => this.members.find((m) => m.seat === i)?.look ?? i)
@@ -104,8 +109,11 @@ export class Room {
       s.order.push(0)
       s.chat.push({ seat: 0, text: localBidder.speak(1, s.clues[0], Math.random()) })
     }
-    this.traitor =
-      s.mode === 'Traitor' ? this.members[Math.floor(Math.random() * this.members.length)].seat : -1
+    if (s.mode === 'Boss Auction') this.labels[3] = 'Baron'
+    this.planted = false
+    this.traitor = ['Traitor', 'Impostor'].includes(s.mode)
+      ? this.members[Math.floor(Math.random() * this.members.length)].seat
+      : -1
     this.jammed = ''
     this.game = s
     this.choices.clear()
@@ -129,6 +137,10 @@ export class Room {
         this.deadline = Number.MAX_SAFE_INTEGER
       } else this.round(now)
     } else if (s.phase === 'GAME_OVER') this.game = null
+  }
+  pauseFor(gap: number) {
+    if (this.game?.phase !== 'GAME_OVER') this.deadline += gap
+    this.lastTick += gap
   }
   advance(now: number) {
     const s = this.game
@@ -171,6 +183,29 @@ export class Room {
       return true
     }
     if (!('round' in a) || a.round !== s.round) return false
+    if (
+      a.type === 'FAKE' &&
+      s.mode === 'Impostor' &&
+      s.phase === 'INSPECT' &&
+      seat === this.traitor &&
+      !this.planted
+    ) {
+      const target = [seat, ...seats.filter((i) => i !== seat)][a.target]
+      if (!Number.isInteger(a.target) || target === undefined || target === seat) return false
+      const fake =
+        items.find(
+          (it) => it.explodes !== items[s.index].explodes && it.soundClue !== items[s.index].soundClue,
+        ) ?? items.find((it) => it.soundClue !== items[s.index].soundClue)!
+      const kind = s.clues[target].kind
+      s.clues[target] =
+        kind === 'Audio'
+          ? { kind, value: fake.soundClue }
+          : kind === 'Shadow'
+            ? { kind, value: fake.shadowSilhouette }
+            : { kind, value: fake.smellOrVibeClue }
+      this.planted = s.faked[target] = true
+      return true
+    }
     if (a.type === 'LOAN' && !m.ready) {
       this.game = borrow(s, seat)
       return s !== this.game
@@ -225,7 +260,7 @@ export class Room {
       a.type === 'BID' &&
       (a.amount === s.cash[seat] ||
         (s.leader === null && a.amount === minPrice(s, seat)) ||
-        [50, 100, 250, ...(s.mode === 'Sudden Death' ? [500] : [])].includes(a.amount - minPrice(s, seat)))
+        [...raises(s), ...(s.mode === 'Sudden Death' ? [500] : [])].includes(a.amount - minPrice(s, seat)))
     ) {
       this.game = bid(s, seat, a.amount)
       return this.game !== s
@@ -244,6 +279,9 @@ export class Room {
       phase: s.phase,
       event: s.event,
       mode: s.mode,
+      humans: s.humans?.map((i) => ids.indexOf(i)),
+      teams: s.teams && ids.map((i) => s.teams![i]),
+      cargo: s.opened ? s.cargo : undefined,
       venue: s.venue,
       match: s.match,
       tier: s.tier,
@@ -285,14 +323,23 @@ export class Room {
           this.members.filter((m) => m.seat !== me).map((m) => [m.seat, this.signals[m.seat * 4 + me] ?? '']),
         ),
         peers: this.members.map((m) => m.seat).filter((i) => i !== me),
+        impostor: s.mode === 'Impostor' && this.traitor === me && !this.planted && s.phase === 'INSPECT',
         secret:
-          this.traitor >= 0
+          s.mode === 'Impostor'
             ? s.opened
-              ? 'Traitor · ' + this.labels[this.traitor]
+              ? 'Impostor · ' + this.labels[this.traitor]
               : this.traitor === me
-                ? 'Inside tip · ' + item.name
-                : 'Traitor at the table'
-            : undefined,
+                ? this.planted
+                  ? 'False clue planted'
+                  : 'You are the impostor'
+                : 'Impostor at the table'
+            : this.traitor >= 0
+              ? s.opened
+                ? 'Traitor · ' + this.labels[this.traitor]
+                : this.traitor === me
+                  ? 'Inside tip · ' + item.name
+                  : 'Traitor at the table'
+              : undefined,
         jammed: this.jammed,
         names: ids.map((i) => this.labels[i]),
         seats: ids,

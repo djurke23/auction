@@ -1,3 +1,4 @@
+import { items } from './items'
 import type { Stats } from './ranking'
 
 export const dayOf = (n: number) => Math.floor(n / 86400000)
@@ -15,9 +16,25 @@ export const styles = [
   ['Cold blood', 'Mask', '#51f7d0', 0],
   ['Eclipse', 'Aura', '#a191ff', 0],
   ['Firebrand', 'Mask', '#ff7748', 0],
+  ['Molten steel', 'Skin', '#f99c59', 0],
+  ['Spectre', 'Mask', '#68ffe0', 0],
+  ['Aurora', 'Aura', '#94faff', 480],
+  ['Blood moon', 'Aura', '#ff4c5d', 480],
 ] as const
+export const limited = (season: number) => 13 + (season % 2)
+export const recipes: Record<number, number> = { 11: 3, 12: 6 }
+export const resale = (id: number) => Math.max(5, Math.round(items[id].actualValue / 25))
+export type Offer = {
+  id: string
+  offer: number
+  want: number
+  handle: string
+  incoming: number
+  expires: number
+}
 export type Vault = { owned: number[]; stamps: string[]; spin: number; sector: number }
 export type Wallet = Stats & {
+  materials: number
   coins: number
   style: number
   loot: Record<string, number>

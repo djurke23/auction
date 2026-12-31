@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Friends, type useSocial } from './Arena'
 import type { Watch } from './arenaTypes'
-import { cloudTable, type Connection } from './cloudTable'
+import { savedSeat, type SeatSave, cloudTable, type Connection } from './cloudTable'
 import { readSetup, ModePicker, Look } from './Profile'
 import { audio } from './audio'
 import type { Frame, Request } from './protocol'
@@ -24,6 +24,7 @@ export const inviteCode = new URLSearchParams(location.search).get('room')?.toUp
 type Snapshot = Extract<Frame, { lobby: unknown }>
 export function useRoom(handle?: string) {
   const [frame, update] = useState<Snapshot | null>(null)
+  const [offline, status] = useState(false)
   const [error, fail] = useState('')
   const [connecting, pending] = useState(false)
   const connection = useRef<Connection | null>(null)
@@ -31,13 +32,15 @@ export function useRoom(handle?: string) {
     const ws = connection.current
     connection.current = null
     ws?.close()
+    status(false)
     update(null)
     fail('')
     pending(false)
   }
   useEffect(
     () => () => {
-      connection.current?.close()
+      connection.current?.close(false)
+      connection.current = null
     },
     [],
   )
@@ -50,6 +53,7 @@ export function useRoom(handle?: string) {
     config = readSetup(),
     solo = false,
     options: { pool?: string; watch?: Watch } = {},
+    resume?: SeatSave,
   ) {
     leave()
     pending(true)
@@ -72,7 +76,9 @@ export function useRoom(handle?: string) {
       ranked: !!handle,
       ...options,
     }
-    const channel = import.meta.env.VITE_TABLE_API ? cloudTable(first, receive) : socketTable(first, receive)
+    const channel = import.meta.env.VITE_TABLE_API
+      ? cloudTable(first, receive, status, handle, resume)
+      : socketTable(first, receive, status, resume)
     connection.current = channel
   }
   function send(action: Parameters<typeof reducer>[1]) {
@@ -97,29 +103,79 @@ export function useRoom(handle?: string) {
         post({ type: action.type, round: game.round })
     }
   }
-  return { handle, frame, connecting, error, connect, post, leave, send }
+  function restore() {
+    const saved = savedSeat(handle)
+    if (saved && location.protocol !== 'file:' && (!inviteCode || inviteCode === saved.code))
+      connect('', undefined, readSetup(), saved.solo, {}, saved)
+  }
+  return { restore, offline, handle, frame, connecting, error, connect, post, leave, send }
 }
 
-function socketTable(first: Request, receive: (data: Frame) => void): Connection {
-  const ws = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/auction-ws',
-  )
-  const timeout = setTimeout(() => ws.close(), 8000)
-  ws.onopen = () => ws.send(JSON.stringify(first))
-  ws.onmessage = (e) => {
-    clearTimeout(timeout)
-    receive(JSON.parse(e.data))
+function socketTable(
+  first: Request,
+  receive: (data: Frame) => void,
+  status: (offline: boolean) => void,
+  resume?: SeatSave,
+): Connection {
+  const key =
+    resume?.key ??
+    Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
+  let code = resume?.code ?? '',
+    closed = false,
+    timer = 0,
+    attempts = 0,
+    ws: WebSocket
+  function save() {
+    try {
+      if (code)
+        localStorage.setItem(
+          'auction.seat.',
+          JSON.stringify({ code, key, seq: 0, solo: false, expires: Date.now() + 120000 }),
+        )
+    } catch {}
   }
-  ws.onclose = () => {
-    clearTimeout(timeout)
-    receive({ error: 'Connection lost. Check the room server and try again.' })
+  function open() {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/auction-ws')
+    timer = window.setTimeout(() => ws.close(), 8000)
+    ws.onopen = () =>
+      ws.send(JSON.stringify(code ? { type: 'JOIN', code, key, resume: true } : { ...first, key }))
+    ws.onmessage = (e) => {
+      clearTimeout(timer)
+      const data: Frame = JSON.parse(e.data)
+      if (closed) return
+      if ('lobby' in data) {
+        code = data.lobby.code
+        attempts = 0
+        status(false)
+        save()
+      }
+      receive(data)
+    }
+    ws.onclose = () => {
+      clearTimeout(timer)
+      if (closed) return
+      if (!code || ++attempts > 30)
+        return receive({ error: 'Connection lost. Check the room server and try again.' })
+      status(true)
+      timer = window.setTimeout(open, Math.min(4000, attempts * 500))
+    }
   }
+  open()
+  window.addEventListener('pagehide', save)
   return {
     send(action) {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(action))
     },
-    close() {
-      ws.close()
+    close(leave = true) {
+      closed = true
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', save)
+      if (leave) {
+        try {
+          if (savedSeat()?.key === key) localStorage.removeItem('auction.seat.')
+        } catch {}
+      }
+      ws.close(leave ? 4001 : 1000)
     },
   }
 }
@@ -329,7 +385,9 @@ export function Multiplayer({
               <span>
                 {config.mode === 'Mystery Duo'
                   ? 'Invite one partner. You share $1,000 against two AI rivals.'
-                  : 'Invite up to 3 friends. AI bidders take the empty seats.'}
+                  : config.mode === 'Boss Auction'
+                    ? 'Two friends can join your team against the Baron.'
+                    : 'Invite up to 3 friends. AI bidders take the empty seats.'}
               </span>
             </div>
           </>
@@ -390,15 +448,23 @@ export function Multiplayer({
         <Users size={17} />
         Bidders{' '}
         <span>
-          {count} / {lobby.config?.mode === 'Mystery Duo' ? 2 : 4}
+          {count} / {lobby.config?.mode === 'Mystery Duo' ? 2 : lobby.config?.mode === 'Boss Auction' ? 3 : 4}
         </span>
       </div>
-      {(lobby.config?.mode === 'Mystery Duo' ? [0, 1] : [0, 1, 2, 3]).map((i) => {
+      {(lobby.config?.mode === 'Mystery Duo'
+        ? [0, 1]
+        : lobby.config?.mode === 'Boss Auction'
+          ? [0, 1, 2]
+          : [0, 1, 2, 3]
+      ).map((i) => {
         const m = lobby.members.find((m) => m.seat === i)
         return (
-          <div className={'waiting-seat ' + (!m ? 'vacant' : '')} key={i} style={portrait(i)}>
+          <div className={'waiting-seat ' + (!m ? 'vacant' : '')} key={m?.name ?? i} style={portrait(i)}>
             {m ? <Look value={m.look ?? i} /> : <UserRound size={18} />}
-            <b>{m ? m.name : 'Open seat'}</b>
+            <b>
+              {(lobby.config?.mode === 'Team Battle' ? (i < 2 ? 'A · ' : 'B · ') : '') +
+                (m ? m.name : 'Open seat')}
+            </b>
             {m?.seat === lobby.me && <small>You</small>}
             {m && (
               <span>

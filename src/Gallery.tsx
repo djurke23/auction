@@ -7,14 +7,18 @@ export function Gallery({
   reduced,
   start = 0,
   fixed = false,
+  collection,
 }: {
   reduced: boolean
   start?: number
   fixed?: boolean
+  collection?: number[]
 }) {
   const [index, set] = useState(start)
   function step(delta: number) {
-    set((index + delta + items.length) % items.length)
+    if (collection)
+      set(collection[(collection.indexOf(index) + delta + collection.length) % collection.length])
+    else set((index + delta + items.length) % items.length)
   }
   return (
     <div className="gallery">
@@ -22,7 +26,9 @@ export function Gallery({
         <Stage
           index={index}
           round={1}
-          gallery
+          gallery={!collection}
+          collection={!!collection}
+          cargo={collection && [index, ...collection.filter((i) => i !== index).slice(0, 2)]}
           reduced={reduced}
           opened
           opening={false}
@@ -46,7 +52,9 @@ export function Gallery({
         </button>
         <div aria-live="polite">
           <small hidden={fixed}>
-            {pad(index + 1)} / {items.length}
+            {collection
+              ? 'Showroom · ' + (collection.indexOf(index) + 1) + ' / ' + collection.length
+              : pad(index + 1) + ' / ' + items.length}
           </small>
           <h4>{items[index].name}</h4>
         </div>

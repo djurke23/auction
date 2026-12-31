@@ -17,6 +17,8 @@ export type Frame = { lobby: Lobby; game: State | null } | { error: string }
 export type Request =
   | {
       type: 'CREATE' | 'JOIN'
+      key?: string
+      resume?: boolean
       name: string
       code: string
       config?: Settings
@@ -30,6 +32,7 @@ export type Request =
       | { type: 'PASS' | 'START' | 'NEXT' | 'NEXT_END' | 'RESTART' }
       | { type: 'BID'; amount: number }
       | { type: 'USE'; tool: Tool }
+      | { type: 'FAKE'; target: number }
       | { type: 'SAY'; phrase: number }
       | { type: 'BUY'; kind: number; target: number }
       | { type: 'LOAN' }

@@ -10,6 +10,8 @@ export const bidders = sqliteTable(
   {
     owner: text('owner').primaryKey(),
     active: text('active'),
+    elo: integer('elo').notNull().default(1200),
+    materials: integer('materials').notNull().default(0),
     coins: integer('coins').notNull().default(250),
     vault: text('vault').notNull().default('{}'),
     loot: text('loot').notNull().default('{}'),
@@ -79,4 +81,28 @@ export const alerts = sqliteTable(
     owner: text('owner').notNull(),
   },
   (t) => [index('alert_owner').on(t.owner)],
+)
+
+export const deals = sqliteTable(
+  'deals',
+  {
+    id: text('id').primaryKey(),
+    sender: text('sender').notNull(),
+    recipient: text('recipient').notNull(),
+    offer: integer('offer').notNull(),
+    want: integer('want').notNull(),
+    expires: integer('expires').notNull(),
+    claim: text('claim'),
+  },
+  (t) => [index('outgoing').on(t.sender), index('incoming').on(t.recipient)],
+)
+export const history = sqliteTable(
+  'history',
+  {
+    owner: text('owner').notNull(),
+    match: text('match').notNull(),
+    ended: integer('ended').notNull(),
+    data: text('data').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.match] }), index('recent').on(t.owner, t.ended)],
 )

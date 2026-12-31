@@ -1,7 +1,20 @@
 import type { State } from './game'
 import type { Clue } from './bidders'
 import { items } from './items'
-export const modes = ['Classic', 'Sudden Death', 'Mystery Duo', 'Night Shift', 'Traitor'] as const
+export const modes = [
+  'Classic',
+  'Storage Wars',
+  'Russian Roulette',
+  'Millionaire',
+  'Team Battle',
+  'Endless Auction',
+  'Boss Auction',
+  'Impostor',
+  'Sudden Death',
+  'Mystery Duo',
+  'Night Shift',
+  'Traitor',
+] as const
 export const venues = ['Vault', 'Casino', 'Bunker', 'Docks'] as const
 export const tiers = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic']
 export const hues = ['#c7b194', '#4bbcff', '#cd73ff', '#ffbc25', '#ff4987']
@@ -23,11 +36,32 @@ export const tricks = [
 export type Order = { kind: number; target: number }
 export const faces = ['😂', '😱', '🤑', '🤡', '🔥', '💀']
 export const sudden = (s: State) => s.mode === 'Sudden Death'
-export const golden = (s: State) => !sudden(s) && s.round === 5
+export const descriptions: Partial<Record<Mode, string>> = {
+  'Storage Wars':
+    'Bid on the entire locker. One clue points to the front item. Keep all three finds and their combined value.',
+  'Russian Roulette': 'Six lots. Exactly one live bomb. Pass at the right moment to survive.',
+  Millionaire: 'Start with $100,000. Every lot and raise is worth 100× as much.',
+  'Team Battle': 'Two teams of two. Adjacent seats share a wallet and cannot outbid each other.',
+  'Endless Auction':
+    'Survive as many lots as possible. Rivals restock when broke. A human bankruptcy or bomb ends the run.',
+  'Boss Auction': 'Three seats share $1,500 against the Baron and his $2,200 bankroll.',
+  Impostor: 'One secret impostor per round can plant a false clue on a rival before bidding.',
+}
+export const rounds = (s: State) =>
+  s.mode === 'Russian Roulette' ? 6 : s.mode === 'Endless Auction' || sudden(s) ? Infinity : 5
+export const scale = (s: State) => (s.mode === 'Millionaire' ? 100 : 1)
+export const raises = (s: State) => [50, 100, 250].map((n) => n * scale(s))
+export const golden = (s: State) =>
+  !['Storage Wars', 'Russian Roulette', 'Endless Auction', 'Sudden Death'].includes(s.mode) && s.round === 5
 export const team = (s: State, i: number, j: number | null) =>
-  j !== null && (i === j || (s.mode === 'Mystery Duo' && i < 2 && j < 2))
+  j !== null &&
+  (i === j || (!!s.teams && s.teams[i] === s.teams[j]) || (s.mode === 'Mystery Duo' && i < 2 && j < 2))
 export const floor = (s: State, i: number) =>
-  golden(s) ? Math.max(1, Math.ceil(s.cash[i] / 2)) : s.event?.startsWith('High stakes') ? 200 : 100
+  golden(s)
+    ? Math.max(1, Math.ceil(s.cash[i] / 2))
+    : s.event?.startsWith('High stakes')
+      ? 200
+      : 100 * scale(s)
 export const minPrice = (s: State, i: number) => Math.max(s.leader === null ? 0 : s.price, floor(s, i))
 export const balance = (s: State, i: number) => (sudden(s) ? Number.MAX_SAFE_INTEGER : s.cash[i])
 export const loanAvailable = (s: State, i: number) =>
@@ -50,7 +84,7 @@ export function buy(s: State, i: number, order: Order): State {
     !s.opened ||
     s.phase !== 'REVEAL' ||
     sudden(s) ||
-    s.round >= 5 ||
+    s.round >= rounds(s) ||
     s.orders[i] ||
     s.cash.some((n) => n <= 0) ||
     (items[s.index].explodes && s.leader !== null)
@@ -66,7 +100,7 @@ export function buy(s: State, i: number, order: Order): State {
     (kind !== 3 && team(s, i, target))
   )
     return s
-  const fee = tricks[kind].price
+  const fee = tricks[kind].price * scale(s)
   const onCredit = s.cash[i] <= fee
   return {
     ...s,
@@ -83,14 +117,40 @@ export function newLot(s: State, prev?: State) {
     if (i === 1) s.tier = 4
     if (i === 2) s.price = 200
   }
-  const d = s.mode === 'Mystery Duo'
+  if (s.mode === 'Team Battle') s.teams = [0, 0, 1, 1]
+  if (s.mode === 'Boss Auction') s.teams = [0, 0, 0, 1]
+  if (!prev) {
+    if (s.mode === 'Boss Auction') s.cash = [1500, 1500, 1500, 2200]
+    if (s.mode === 'Millionaire') s.cash = s.cash.map((x) => x * 100)
+  }
+  if (s.mode === 'Endless Auction' && prev)
+    s.cash = s.cash.map((x, i) => (x <= 0 || (prev.leader === i && items[prev.index].explodes) ? 1000 : x))
+  s.price = floor(s, 0)
+  const d = s.mode === 'Mystery Duo' || !!s.teams
   if (d && s.clues[0].kind === s.clues[1].kind) [s.clues[1], s.clues[2]] = [s.clues[2], s.clues[1]]
+  if (s.mode === 'Russian Roulette') {
+    s.bombRound = prev?.bombRound ?? 1 + Math.floor(Math.random() * 6)
+    if (s.round === s.bombRound) s.index = items.findIndex((it) => it.explodes)
+    else if (items[s.index].explodes) s.index = items.findIndex((it) => !it.explodes)
+    s.event = 'Six crates · One bomb'
+  }
+  if (s.mode === 'Storage Wars') {
+    const stock = items.map((_, i) => i).filter((i) => !items[i].explodes)
+    const pick = () => stock.splice(Math.floor(Math.random() * stock.length), 1)[0]
+    if (items[s.index].explodes) s.index = pick()
+    else stock.splice(stock.indexOf(s.index), 1)
+    s.cargo = [s.index, pick(), pick()]
+    s.event = 'Locker ' + String(s.round).padStart(2, '0') + ' · 3 finds'
+  }
   if (golden(s)) {
     s.tier = 3
     s.price = 0
     const prize = items.findIndex((it) => it.name === (s.index % 2 ? 'Gold Bar' : 'Empty Air'))
     s.index = prize
-    const item = items[prize]
+  }
+  s.previous[s.previous.length - 1] = s.index
+  if (golden(s) || s.mode === 'Russian Roulette' || s.cargo) {
+    const item = items[s.index]
     s.clues = s.clues.map((c): Clue =>
       c.kind === 'Audio'
         ? { kind: 'Audio', value: item.soundClue }
@@ -127,6 +187,6 @@ export function score(s: State, i: number) {
 }
 export function standings(s: State) {
   return [0, 1, 2, 3]
-    .filter((i) => s.mode !== 'Mystery Duo' || i !== 1)
+    .filter((i) => ![0, 1, 2, 3].some((j) => j < i && team(s, i, j)))
     .sort((a, b) => score(s, b) - score(s, a))
 }

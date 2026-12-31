@@ -354,7 +354,9 @@ export function Leaderboard({ profile, show }: { profile: Bidder | null; show: S
         </div>
         <div className="ladder-value">
           <strong>
-            {metric === 'best' ? money(p.best) : p[metric].toLocaleString('en-US') + ' ' + metrics[metric]}
+            {metric === 'best'
+              ? money(p.best)
+              : (p[metric] ?? 1200).toLocaleString('en-US') + ' ' + metrics[metric]}
           </strong>
           <small>
             {p.wins}W · {p.games} played

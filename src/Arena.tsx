@@ -6,10 +6,11 @@ import { money } from './game'
 import type { Contact, Feed, Cup } from './arenaTypes'
 import type { useRoom } from './Multiplayer'
 import './arena.css'
+import { push, askToken } from './native'
 
 type Room = ReturnType<typeof useRoom>
 type Social = ReturnType<typeof useSocial>
-type Circle = { contacts: Contact[]; key?: string }
+type Circle = { nativePush?: boolean; contacts: Contact[]; key?: string }
 export const params = new URLSearchParams(location.search)
 export function useSocial(handle?: string) {
   const [state, set] = useState<Circle>({ contacts: [] })
@@ -51,20 +52,35 @@ export function useSocial(handle?: string) {
   return { ...state, run, count, error, notice }
 }
 
-function Alerts({ publicKey }: { publicKey?: string }) {
+function Alerts({ publicKey, ios }: { publicKey?: string; ios?: boolean }) {
   const [message, note] = useState('')
   const [on, set] = useState(false)
+  const native = !!(ios && push)
   const available =
     publicKey && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
   useEffect(() => {
+    if (native) {
+      set(!!localStorage.getItem('auction.apns'))
+      return
+    }
     if (available)
       void navigator.serviceWorker
         .getRegistration()
         .then(async (r) => set(!!(await r?.pushManager.getSubscription())))
         .catch(() => {})
-  }, [available])
+  }, [available, native])
   async function toggle() {
     try {
+      if (native) {
+        const endpoint = on ? localStorage.getItem('auction.apns') : await askToken()
+        await api(on ? 'unsubscribe' : 'subscribe', { endpoint })
+        if (on) {
+          push?.postMessage('off')
+          localStorage.removeItem('auction.apns')
+        } else localStorage.setItem('auction.apns', endpoint!)
+        set(!on)
+        return
+      }
       if (!publicKey) return
       if (!on && (await Notification.requestPermission()) !== 'granted')
         return note('Notifications are disabled in your browser.')
@@ -92,7 +108,7 @@ function Alerts({ publicKey }: { publicKey?: string }) {
   }
   return (
     <div className="arena-alert">
-      {available ? (
+      {native || available ? (
         <button onClick={toggle}>
           <Bell size={16} />
           {on ? 'Disable invite alerts' : 'Enable invite alerts'}
@@ -180,7 +196,7 @@ export function Friends({ social: s, room, code }: { social: Social; room: Room;
           )}
         </div>
       ))}
-      {!code && <Alerts publicKey={s.key} />}
+      {!code && <Alerts ios={s.nativePush} publicKey={s.key} />}
     </div>
   )
 }
@@ -457,8 +473,8 @@ export function Arena({ room, social, signIn }: { room: Room; social: Social; si
           <Swords />
           <h4>Ranked showdown</h4>
           <p>
-            Face the next available bidder and two AI rivals in Classic. The auction starts automatically when
-            both players connect.
+            Face a similar Elo bidder and two AI rivals in Classic. Only the human duel affects Elo. Leaving
+            forfeits the duel. The auction starts automatically when both players connect.
           </p>
           <button
             className="primary w-full"
