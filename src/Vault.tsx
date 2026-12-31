@@ -1,3 +1,10 @@
+import { pieces, type League } from './rewards'
+import { Gavel, Hand, Armchair, Cat, Flag, Sparkles } from 'lucide-react'
+function Emblem({ id }: { id: number }) {
+  const item = pieces[id - 1]
+  const Icon = [Gavel, Hand, Armchair, Cat, Flag, Sparkles][item.slot]
+  return <Icon color={item.color} size="65%" />
+}
 import { useState, useEffect, useRef, type CSSProperties } from 'react'
 import {
   Archive,
@@ -97,9 +104,17 @@ function Unlock({ prize, look, done }: { prize: Reward; look: number; done: () =
         ))}
       </div>
       <small>✦ &nbsp; Reward unlocked &nbsp; ✦</small>
-      <div className="unseal-prize">{prize.style ? <Look value={look + 48 * prize.style} /> : <Coin />}</div>
-      <strong>{prize.style ? prize.label : '+' + prize.coins + ' coins'}</strong>
-      <span>{prize.style ? 'Added to inventory' : prize.label}</span>
+      <div className="unseal-prize">
+        {prize.gear ? (
+          <Emblem id={prize.gear} />
+        ) : prize.style ? (
+          <Look value={look + 48 * prize.style} />
+        ) : (
+          <Coin />
+        )}
+      </div>
+      <strong>{prize.gear || prize.style ? prize.label : '+' + prize.coins + ' coins'}</strong>
+      <span>{prize.gear || prize.style ? 'Added to inventory' : prize.label}</span>
       <button className="primary" autoFocus onClick={done}>
         Continue
       </button>
@@ -128,6 +143,7 @@ export function Vault({
   signIn: () => void
   reduced: boolean
 }) {
+  const [league, board] = useState<League>()
   const [w, set] = useState(preview)
   const [section, view] = useState('')
   const [confirmSale, selling] = useState(false)
@@ -178,7 +194,8 @@ export function Vault({
   }, [p?.handle])
   const owned = w.vault.owned
   function task(t: Task, i: number) {
-    const taken = w.vault.stamps.includes(t.key),
+    const bonus = section === 'League'
+    const taken = (bonus ? (w.vault.claims ?? []) : w.vault.stamps).includes(t.key),
       ready = t.have >= t.goal
     return (
       <div className={'job ' + (taken ? 'taken' : ready ? 'ready' : '')} key={t.key}>
@@ -203,7 +220,7 @@ export function Vault({
             <i style={{ width: Math.min(100, (100 * t.have) / t.goal) + '%' }} />
           </div>
         </div>
-        <button disabled={!ready || taken || busy} onClick={() => act('claim', t.key)}>
+        <button disabled={!ready || taken || busy} onClick={() => act(bonus ? 'bonus' : 'claim', t.key)}>
           {taken ? (
             <>
               <Check size={15} />
@@ -302,7 +319,71 @@ export function Vault({
                   <ChevronLeft />
                   Inventory
                 </button>
-                {section === 'Showroom' ? (
+                {section === 'Gear' ? (
+                  <>
+                    <h4>
+                      Private collection{' '}
+                      <span>
+                        {w.vault.collection?.length ?? 0} / {pieces.length}
+                      </span>
+                    </h4>
+                    <button
+                      className="case5"
+                      disabled={busy || w.coins < 120 || w.vault.collection?.length === pieces.length}
+                      onClick={() => act('case')}
+                    >
+                      <Gift /> Open mystery case · 120 coins
+                    </button>
+                    <p className="help5">
+                      One random new accessory. Tap an unlocked piece to equip or remove it. Changes apply in
+                      your next room.
+                    </p>
+                    <div className="gear5">
+                      {pieces.map((piece) => {
+                        const active = w.vault.gear?.[piece.slot] === piece.id
+                        const unlocked = w.vault.collection?.includes(piece.id)
+                        return (
+                          <button
+                            key={piece.id}
+                            disabled={busy || !unlocked}
+                            aria-pressed={active}
+                            onClick={() => act('wear', piece.id)}
+                          >
+                            <Emblem id={piece.id} />
+                            {piece.label}
+                            <small>{active ? 'Equipped' : unlocked ? 'Equip' : 'Locked'}</small>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                ) : section === 'League' ? (
+                  <>
+                    <h4>
+                      Friends league <span>Weekly · UTC</span>
+                    </h4>
+                    <p className="help5">
+                      Resets Monday. Earn 1 point per finish (up to 20) and 3 per win. Finish one game to join
+                      weekly crew challenges with accepted friends.
+                    </p>
+                    {league ? (
+                      <>
+                        {league.rows.map((r, i) => (
+                          <div key={r.name} className="league5">
+                            <b>#{i + 1}</b>
+                            <strong translate="no">{r.name}</strong>
+                            <span>{r.wins} wins</span>
+                            <b>{r.points} pts</b>
+                          </div>
+                        ))}
+                        <h4>Co-op & events</h4>
+                        {league.tasks.map(task)}
+                      </>
+                    ) : (
+                      'Loading…'
+                    )}
+                  </>
+                ) : section === 'Showroom' ? (
                   <Gallery reduced={reduced} start={finds[0]} collection={finds} />
                 ) : section === 'Trades' ? (
                   <Exchange owned={finds} refresh={() => act('wallet')} />
@@ -342,11 +423,18 @@ export function Vault({
             ) : (
               <>
                 <div className="archive4 shortcuts">
-                  {['Showroom', 'Trades', 'History'].map((name) => (
+                  {['Gear', 'League', 'Showroom', 'Trades', 'History'].map((name) => (
                     <button
                       key={name}
                       disabled={name === 'Showroom' && !finds.length}
-                      onClick={() => (p ? view(name) : signIn())}
+                      onClick={() => {
+                        if (!p) return signIn()
+                        view(name)
+                        if (name === 'League')
+                          void api<{ league: League }>('league', {})
+                            .then((d) => board(d.league))
+                            .catch((e) => fail(e.message))
+                      }}
                     >
                       {name}
                     </button>

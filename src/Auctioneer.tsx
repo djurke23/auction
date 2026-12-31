@@ -1,3 +1,4 @@
+import { language, tr } from './lang/text'
 import { useEffect, useState } from 'react'
 import { RotateCcw, Volume2, VolumeX } from 'lucide-react'
 
@@ -68,12 +69,15 @@ export function Auctioneer({ text, volume }: { text: string; volume: number }) {
     if (!supported || silent || !volume) return
     const synth = window.speechSynthesis
     let disposed = false
-    const phrase = new SpeechSynthesisUtterance(text)
+    const phrase = new SpeechSynthesisUtterance(tr(text))
     function speak() {
-      const voices = synth.getVoices().filter((v) => v.lang.startsWith('en'))
-      const preferred = voices.find((v) => /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name))
+      const voices = synth.getVoices().filter((v) => v.lang.startsWith(language))
+      const preferred =
+        language === 'sr'
+          ? voices[0]
+          : voices.find((v) => /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name))
       if (preferred) phrase.voice = preferred
-      phrase.lang = preferred?.lang ?? 'en-US'
+      phrase.lang = preferred?.lang ?? (language === 'sr' ? 'sr-RS' : 'en-US')
       phrase.volume = volume
       phrase.rate = 0.98
       phrase.pitch = 0.9

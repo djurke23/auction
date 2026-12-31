@@ -1,18 +1,39 @@
-import { raises, minPrice, team, defaults, settings, faces, borrow, buy, type Settings } from '../src/rules'
+import { newParty, partyMove, projectParty, settle } from './party'
+import {
+  modes,
+  venues,
+  capacity,
+  raises,
+  minPrice,
+  team,
+  defaults,
+  settings,
+  faces,
+  borrow,
+  buy,
+  type Settings,
+} from '../src/rules'
 import { bid, deal, initial, reducer, result, tick, tools, type State, type Tool } from '../src/game'
 import { names, localBidder } from '../src/bidders'
 import { items } from '../src/items'
 import { phrases, type Member, type Request } from '../src/protocol'
 
-const seats = [0, 1, 2, 3]
-const botNames = ['Ace', ...names.slice(1)]
+const allSeats = [0, 1, 2, 3, 4, 5, 6, 7]
+const botNames = ['Ace', ...names.slice(1), 'Hex', 'Pip', 'Sol', 'Kit']
 // A bot taking over the host seat uses Vex's bidding strategy.
 const roomBidder: typeof localBidder = {
   ...localBidder,
-  decide: (table, c, r) => localBidder.decide({ ...table, seat: table.seat || 1 }, c, r),
+  decide: (table, c, r) =>
+    localBidder.decide({ ...table, seat: table.seat ? 1 + ((table.seat - 1) % 3) : 1 }, c, r),
 }
 export class Room {
   config: Settings = defaults
+  competitive = false
+  private party?: ReturnType<typeof newParty>
+  private inspection = 0
+  private get seats() {
+    return allSeats.slice(0, this.game?.cash.length ?? Math.max(4, ...this.members.map((m) => m.seat + 1)))
+  }
   private signals: string[] = []
   private traitor = -1
   private jammed = ''
@@ -35,6 +56,9 @@ export class Room {
     return {
       members: this.members,
       config: this.config,
+      party: this.party,
+      inspection: this.inspection,
+      competitive: this.competitive,
       signals: this.signals,
       traitor: this.traitor,
       planted: this.planted,
@@ -65,10 +89,10 @@ export class Room {
     if (this.config.mode === 'Boss Auction' && this.members.length >= 3)
       throw new Error('The Baron reserves seat four.')
     if (this.game) throw new Error('This auction is already in progress.')
-    if (this.members.length >= 4) throw new Error('Room full. All four seats are taken.')
+    if (this.members.length >= capacity(this.config.mode)) throw new Error('Room full.')
     if (this.members.some((m) => m.name.toLowerCase() === name.toLowerCase()))
       throw new Error('That name is taken. Pick another.')
-    const seat = seats.find((i) => !this.members.some((m) => m.seat === i))!
+    const seat = allSeats.find((i) => !this.members.some((m) => m.seat === i))!
     this.members.push({ seat, name, look: settings(config).look, ready: false })
     return seat
   }
@@ -77,6 +101,8 @@ export class Room {
     this.members = this.members.filter((m) => m.seat !== seat)
     if (!this.game || !this.members.length) return
     if (this.game.phase !== 'GAME_OVER') {
+      this.game.humans = this.members.map((m) => m.seat)
+      if (this.party?.fuse === seat) this.party.fuse = this.host
       this.labels[seat] = botNames[seat]
       this.botSeats.push(seat)
       this.game.order.push(seat)
@@ -92,7 +118,10 @@ export class Room {
   }
   private round(now: number) {
     const prev = this.game
-    const s = initial(deal(prev?.previous), prev ?? undefined, this.config)
+    const seats = this.seats
+    const lot = deal(prev?.previous, localBidder, this.config.house?.bombs)
+    while (lot.clues.length < seats.length) lot.clues.push({ ...lot.clues[Math.floor(Math.random() * 4)] })
+    const s = initial(lot, prev ?? undefined, this.config)
     s.phase = 'INSPECT'
     s.humans = this.members.map((m) => m.seat)
     if (!prev) {
@@ -101,10 +130,15 @@ export class Room {
       this.labels = seats.map((i) => this.members.find((m) => m.seat === i)?.name ?? botNames[i])
       this.botSeats = seats.filter((i) => !this.members.some((m) => m.seat === i))
     }
-    s.order = s.order.filter((i) => this.botSeats.includes(i))
+    this.party = newParty(s)
+    this.inspection = now
+    s.order = [...s.order.filter((i) => this.botSeats.includes(i)), ...this.botSeats.filter((i) => i > 3)]
     s.chat = s.chat
       .filter((m) => s.order.includes(m.seat))
-      .map((m) => ({ ...m, text: localBidder.speak(m.seat, s.clues[m.seat], Math.random()) }))
+      .map((m) => ({
+        ...m,
+        text: localBidder.speak(m.seat ? 1 + ((m.seat - 1) % 3) : 1, s.clues[m.seat], Math.random()),
+      }))
     if (this.botSeats.includes(0)) {
       s.order.push(0)
       s.chat.push({ seat: 0, text: localBidder.speak(1, s.clues[0], Math.random()) })
@@ -136,7 +170,10 @@ export class Room {
         this.game = reducer(s, { type: 'NEXT_END' })
         this.deadline = Number.MAX_SAFE_INTEGER
       } else this.round(now)
-    } else if (s.phase === 'GAME_OVER') this.game = null
+    } else if (s.phase === 'GAME_OVER') {
+      this.game = null
+      if (this.config.house?.auto && this.members.length >= 2 && !this.competitive) this.round(now)
+    }
   }
   pauseFor(gap: number) {
     if (this.game?.phase !== 'GAME_OVER') this.deadline += gap
@@ -146,9 +183,25 @@ export class Room {
     const s = this.game
     if (!s) return false
     if (s.phase === 'BIDDING' || (s.phase === 'REVEAL' && !s.opened)) {
-      this.game = tick(s, Math.max(0, now - this.lastTick), Math.random(), roomBidder)
+      const shield =
+        s.phase === 'REVEAL' &&
+        s.leader !== null &&
+        this.party?.players[s.leader]?.save &&
+        items[s.index].explodes
+      this.game = tick(
+        shield ? { ...s, saved: true } : s,
+        Math.max(0, now - this.lastTick),
+        Math.random(),
+        roomBidder,
+      )
       this.lastTick = now
-      if (this.game.opened) this.deadline = now + 14000
+      if (this.game.opened) {
+        this.deadline = now + 14000
+        const r = result(this.game)
+        if (this.party) settle(this.game, this.party, this.labels, this.choices, r.item.actualValue, r.net)
+        if (this.game.mode === 'King of the Table' && this.botSeats.includes(this.game.leader ?? -1))
+          this.game.edict = Math.floor(Math.random() * 4)
+      }
       return true
     }
     if (s.phase === 'GAME_OVER') return false
@@ -159,16 +212,46 @@ export class Room {
     const m = this.members.find((m) => m.seat === seat)
     if (!m) return false
     const s = this.game
+    const seats = this.seats
     if (!s) {
-      if (a.type === 'TOGGLE' && seat !== this.host) m.ready = !m.ready
+      if (
+        a.type === 'VOTE' &&
+        !this.competitive &&
+        modes.includes(a.mode) &&
+        venues.includes(a.venue) &&
+        capacity(a.mode) > Math.max(...this.members.map((x) => x.seat))
+      ) {
+        m.vote = { mode: a.mode, venue: a.venue }
+      } else if (a.type === 'TOGGLE' && seat !== this.host) m.ready = !m.ready
       else if (
         a.type === 'BEGIN' &&
         seat === this.host &&
         this.members.length >= 2 &&
         this.members.slice(1).every((m) => m.ready)
-      )
+      ) {
+        if (!this.competitive) {
+          const ranked = <T extends string>(values: readonly T[], list: (T | undefined)[], fallback: T) => {
+            const count = (v: T) => list.filter((x) => x === v).length
+            return values.reduce((a, b) => (count(b) > count(a) ? b : a), fallback)
+          }
+          const valid = modes.filter((mode) => capacity(mode) > Math.max(...this.members.map((m) => m.seat)))
+          this.config = {
+            ...this.config,
+            mode: ranked(
+              valid,
+              this.members.map((m) => m.vote?.mode),
+              this.config.mode,
+            ),
+            venue: ranked(
+              venues,
+              this.members.map((m) => m.vote?.venue),
+              this.config.venue,
+            ),
+          }
+          this.members.forEach((m) => delete m.vote)
+        }
         this.round(now)
-      else return false
+      } else return false
       return true
     }
     if (
@@ -179,10 +262,22 @@ export class Room {
     ) {
       const to = a.to ?? 1 - seat
       if (!Number.isInteger(to) || to === seat || !this.members.some((m) => m.seat === to)) return false
-      this.signals[seat * 4 + to] = a.signal
+      this.signals[seat * 8 + to] = a.signal
       return true
     }
     if (!('round' in a) || a.round !== s.round) return false
+    if (a.type === 'PARTY' && this.party && !this.competitive) {
+      return partyMove(
+        s,
+        this.party,
+        seat,
+        a.move,
+        a.target,
+        now,
+        this.labels,
+        !s.teams && s.mode !== 'Mystery Duo' && s.mode !== 'Sudden Death',
+      )
+    }
     if (
       a.type === 'FAKE' &&
       s.mode === 'Impostor' &&
@@ -247,7 +342,7 @@ export class Room {
       return true
     }
     if (s.passed[seat]) return false
-    if (a.type === 'USE' && tools.includes(a.tool) && !this.choices.has(seat)) {
+    if (a.type === 'USE' && s.event !== 'No tools' && tools.includes(a.tool) && !this.choices.has(seat)) {
       this.choices.set(seat, a.tool)
       return true
     }
@@ -263,6 +358,11 @@ export class Room {
         [...raises(s), ...(s.mode === 'Sudden Death' ? [500] : [])].includes(a.amount - minPrice(s, seat)))
     ) {
       this.game = bid(s, seat, a.amount)
+      if (this.game !== s && this.party) {
+        const m = this.party.players[seat]
+        m.bids++
+        m.max = Math.max(m.max, a.amount)
+      }
       return this.game !== s
     }
     return false
@@ -272,11 +372,18 @@ export class Room {
   view(me: number, now: number): State | null {
     const s = this.game
     if (!s) return null
-    const ids = [me, ...seats.filter((i) => i !== me)]
+    const ids = [me, ...this.seats.filter((i) => i !== me)]
     const tool = this.choices.get(me) ?? null
     const item = items[s.index]
     return {
       phase: s.phase,
+      house: s.house,
+      limit: s.limit,
+      pot: s.pot,
+      replica: s.opened ? s.replica : undefined,
+      saved: s.opened ? s.saved : undefined,
+      edict: s.edict,
+      awards: s.phase === 'GAME_OVER' && s.awards ? ids.map((i) => s.awards![i]) : undefined,
       event: s.event,
       mode: s.mode,
       humans: s.humans?.map((i) => ids.indexOf(i)),
@@ -290,14 +397,11 @@ export class Room {
       looks: ids.map((i) => s.looks[i]),
       debt: ids.map((i) => s.debt[i]),
       insured: ids.map((i) => (i === me || s.opened ? s.insured[i] : false)),
-      orders: [s.orders[me], null, null, null],
+      orders: ids.map((i) => (i === me ? s.orders[me] : null)),
       faked: ids.map((i) => s.opened && s.faked[i]),
-      spies: [
-        s.spies[me] ? { seat: ids.indexOf(s.spies[me]!.seat), clue: s.spies[me]!.clue } : null,
-        null,
-        null,
-        null,
-      ],
+      spies: ids.map((i) =>
+        i === me && s.spies[i] ? { seat: ids.indexOf(s.spies[i]!.seat), clue: s.spies[i]!.clue } : null,
+      ),
       reaction: s.reaction ? { ...s.reaction, seat: ids.indexOf(s.reaction.seat) } : undefined,
       round: s.round,
       price: s.price,
@@ -318,9 +422,28 @@ export class Room {
       index: s.opened ? s.index : -1,
       clues: (s.opened ? ids : [me]).map((i) => s.clues[i]),
       online: {
-        signal: this.signals[(1 - me) * 4 + me],
+        gear: ids.map((i) => this.members.find((m) => m.seat === i)?.gear ?? []),
+        party:
+          this.party && !this.competitive
+            ? projectParty(
+                s,
+                this.party,
+                ids,
+                now,
+                !s.teams && s.mode !== 'Mystery Duo' && s.mode !== 'Sudden Death',
+              )
+            : undefined,
+        garage:
+          s.mode === 'Storage Wars 2.0' && s.phase === 'INSPECT' && now - this.inspection < 5000
+            ? s.cargo
+            : undefined,
+        previewMs:
+          s.mode === 'Storage Wars 2.0' && s.phase === 'INSPECT'
+            ? Math.max(0, 5000 - now + this.inspection)
+            : 0,
+        signal: this.signals[(1 - me) * 8 + me],
         signals: Object.fromEntries(
-          this.members.filter((m) => m.seat !== me).map((m) => [m.seat, this.signals[m.seat * 4 + me] ?? '']),
+          this.members.filter((m) => m.seat !== me).map((m) => [m.seat, this.signals[m.seat * 8 + me] ?? '']),
         ),
         peers: this.members.map((m) => m.seat).filter((i) => i !== me),
         impostor: s.mode === 'Impostor' && this.traitor === me && !this.planted && s.phase === 'INSPECT',

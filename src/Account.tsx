@@ -75,7 +75,7 @@ export function PlayerBar({ account: a, show }: { account: Online; show: Show })
   if (!hosted) return null
   return (
     <div className="player-bar">
-      <button className="player-id" onClick={() => show('Account')}>
+      <button className="player-id" data-banner={p?.banner} onClick={() => show('Account')}>
         {p ? <Look value={p.look + 48 * (p.style ?? 0)} /> : a.error ? <CloudOff /> : <UserRound />}
         <span>
           <b>

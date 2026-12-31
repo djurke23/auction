@@ -110,6 +110,87 @@ export function hall(
       ).rotation.z = -a
     }
   }
+  // Backdrops are built as geometry so camera moves preserve depth.
+  const lightColor: Record<string, number> = {
+    Yacht: 0x31e8ed,
+    Prison: 0xff7035,
+    Kyoto: 0xff477a,
+    Orbit: 0x57c5ff,
+    Manor: 0xd983ff,
+  }
+  if (p.venue && lightColor[p.venue]) {
+    neon.color.setHex(lightColor[p.venue])
+    box(room, black, 0, 2, -8, 30, 10, 0.3)
+    if (p.venue === 'Orbit' || p.venue === 'Yacht') {
+      for (let i = 0; i < 94; i++)
+        box(
+          room,
+          i % 6 ? ivory : neon,
+          8 * Math.sin(i * 2.4),
+          0.3 + 4 * ((i * 0.618) % 1),
+          -7.6,
+          0.02,
+          0.02,
+          0.02,
+        )
+      oval(room, neon, 1.49, 2.02, -7, 0.86, 0.86, 0.86)
+      if (p.venue === 'Orbit') {
+        const rim = ring(room, ivory, 1.36, 0.037, 2.02, -7)
+        rim.position.x = 1.49
+        rim.rotation.set(1.3, 0, -0.32, 'ZXY')
+        for (let i = 0; i < 3; i++)
+          ring(room, i === 2 ? neon : iron, 3.52 - i * 0.2, i === 2 ? 0.035 : 0.16, 0.24, -5)
+      } else {
+        box(room, new T.MeshPhongMaterial({ color: 0x064366 }), 0, 0.02, -6.42, 21, 2.26, 0.5)
+        for (let i = 0; i < 32; i++)
+          box(
+            room,
+            i % 5 === 0 ? neon : iron,
+            Math.sin(i * 3.71) * 5,
+            0.11 + 0.97 * ((i * 0.83) % 1),
+            -6.13,
+            0.85,
+            0.026,
+            0.02,
+          )
+        for (let i = -8; i <= 8; i++) box(room, metal, i * 0.72, 0.64, -4, 0.055, 1.9, 0.08)
+        for (const y of [0.44, 1.45]) box(room, bronze, 0, y, -4, 14, 0.065, 0.09)
+        for (const d of [-1, 1]) {
+          const life = ring(room, red, 0.42, 0.11, 0.97, -3.93)
+          life.position.x = d * 2.25
+        }
+      }
+    } else if (p.venue === 'Prison') {
+      box(room, stone, 0, 1, -5.6, 20, 6, 0.15)
+      for (let j = -14; j <= 14; j++) box(room, iron, j * 0.39, 1.7, -4.7, 0.082, 5, 0.08)
+      for (const y of [0.8, 2.46]) box(room, metal, 0, y, -4.63, 16, 0.095, 0.08)
+      for (const x of [-1.9, 1.9]) box(room, neon, x, 2.32, -4.54, 1.14, 0.12, 0.1)
+    } else if (p.venue === 'Kyoto') {
+      oval(room, red, 0, 1.9, -5.7, 1.57, 1.57, 0.14)
+      for (const d of [-1, 1]) {
+        box(room, red, d * 1.92, 1.52, -4.12, 0.24, 4, 0.28)
+        for (let j = 0; j < 4; j++) {
+          const x = d * (0.95 + j * 0.86)
+          oval(room, neon, x, 2.56, -4.24, 0.23, 0.41, 0.22)
+          for (const y of [2.19, 2.92]) box(room, black, x, y, -4.24, 0.33, 0.09, 0.36)
+        }
+      }
+      for (const y of [2.96, 3.22]) box(room, red, 0, y, -4.15, 6, 0.16, 0.25)
+    } else {
+      for (let j = -3; j <= 3; j++) {
+        const x = j * 1.46
+        box(room, iron, x, 1.37, -5, 1.11, 3.42, 0.13)
+        const arch = ring(room, bronze, 0.61, 0.065, 2.44, -4.9)
+        arch.position.x = x
+        box(room, black, x, 1.4, -4.88, 0.12, 3.19, 0.05)
+        for (const y of [0.9, 1.72, 2.35]) box(room, bronze, x, y, -4.82, 1.22, 0.05, 0.07)
+        for (const d of [-1, 1]) {
+          box(room, ivory, x + 0.36 * d, 1.11, -4.1, 0.085, 0.6, 0.08)
+          oval(room, neon, x + 0.36 * d, 1.49, -4.1, 0.054, 0.134, 0.054)
+        }
+      }
+    }
+  }
   for (const sign of [-1, 1]) {
     for (let j = 0; j < 4; j++) {
       const x = sign * (3.32 + j * 1.65),
@@ -135,6 +216,7 @@ export function hall(
   const host = group(scene, -2.06, 0, -1.38)
   const cast = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: shadow() })
   mesh(host, cast, new T.PlaneGeometry(3.2, 2.3), 0, -0.31, 0.1).rotation.x = -Math.PI / 2
+  const desk = group(scene, -2.45, 0.16, -1.38)
   const torso = group(host)
   oval(torso, black, 0, 0.77, 0, 0.53, 0.81, 0.36)
   box(torso, ivory, 0, 1.08, 0.32, 0.28, 0.5, 0.05)
@@ -144,12 +226,82 @@ export function hall(
     oval(torso, black, s * 0.48, 0.94, 0, 0.16, 0.39, 0.19).rotation.z = s * 0.3
   }
   for (let i = 0; i < 4; i++) oval(torso, bronze, 0, 0.64 + i * 0.14, 0.38, 0.03, 0.03, 0.03)
-  box(torso, black, 0, 0.48, 0.39, 1.38, 1, 0.58)
-  box(torso, bronze, 0, 0.99, 0.39, 1.45, 0.05, 0.62)
-  box(torso, red, 0, 0.55, 0.69, 0.77, 0.73, 0.035)
-  const diamond = box(torso, bronze, 0, 0.56, 0.72, 0.33, 0.33, 0.02)
+  box(desk, black, 0, 0.48, 0.39, 1.38, 1, 0.58)
+  box(desk, bronze, 0, 0.99, 0.39, 1.45, 0.05, 0.62)
+  box(desk, red, 0, 0.55, 0.69, 0.77, 0.73, 0.035)
+  const diamond = box(desk, bronze, 0, 0.56, 0.72, 0.33, 0.33, 0.02)
   diamond.rotation.z = Math.PI / 4
   bake(torso)
+  bake(desk)
+  const legs = [-1, 1].map((d) => {
+    const joint = group(host, d * 0.16, 0.68, 0)
+    box(joint, black, 0, -0.32, 0, 0.22, 0.7, 0.25)
+    oval(joint, iron, 0, -0.7, 0.07, 0.14, 0.12, 0.21)
+    return joint
+  })
+  const pointer = group(host, 0.4, 1.14, 0.08)
+  oval(pointer, black, 0.31, 0, 0, 0.37, 0.13, 0.13)
+  oval(pointer, ivory, 0.65, 0, 0, 0.12, 0.105, 0.12)
+  box(pointer, ivory, 0.8, 0.04, 0, 0.28, 0.066, 0.073)
+  bake(pointer)
+  const accents = [0xf9af48, 0xf5454d, 0x9a66ed, 0x30b699, 0x64b8ed, 0xf6df61, 0xff79c6, 0x79de67]
+  const bidders = (p.players ?? []).map((look, i) => {
+    const gear = p.gear?.[i] ?? []
+    const actor = group(scene)
+    const outfit = new T.MeshPhongMaterial({ color: accents[((look % 4) + i * 3) % 8] })
+    const custom = (slot: number, fallback: T.Material) =>
+      gear[slot]
+        ? new T.MeshPhongMaterial({ color: [0xffb91c, 0x40ecff, 0xef4e76][(gear[slot] - 1) % 3] })
+        : fallback
+    const throne = custom(2, iron),
+      glove = custom(1, ivory),
+      gavel = custom(0, bronze)
+    const chair = group(actor)
+    box(chair, throne, 0, 0.83, -0.33, 0.91, 1.46, 0.17)
+    box(chair, throne, 0, 0.42, 0, 0.95, 0.16, 0.85)
+    for (const d of [-1, 1]) {
+      box(chair, black, 0.31 * d, 0, -0.18, 0.11, 0.86, 0.11)
+      box(chair, black, 0.31 * d, 0.14, 0.38, 0.19, 0.64, 0.25)
+    }
+    bake(chair)
+    const chest = group(actor, 0, 0.52, 0)
+    const body = group(chest)
+    oval(body, outfit, 0, 0.33, 0, 0.435, 0.54, 0.32)
+    box(body, black, 0, 0.45, 0.305, 0.17, 0.64, 0.052)
+    for (const d of [-1, 1])
+      box(body, bronze, 0.125 * d, 0.57, 0.305, 0.043, 0.4, 0.041).rotation.z = -d * 0.4
+    oval(body, outfit, -0.38, 0.44, 0.08, 0.15, 0.32, 0.18)
+    oval(body, glove, -0.4, 0.31, 0.28, 0.13, 0.13, 0.13)
+    bake(body)
+    const head = group(chest, 0, 1.07, 0.04)
+    oval(head, black, 0, 0, 0, 0.38, 0.416, 0.366)
+    oval(head, outfit, 0, 0.155, -0.067, 0.405, 0.35, 0.34)
+    for (const d of [-1, 1]) {
+      box(head, neon, d * 0.136, 0.032, 0.359, 0.122, 0.042, 0.036).rotation.z = d * 0.21
+      if (look % 4 === 1) mesh(head, outfit, new T.ConeGeometry(0.127, 0.33, 5), d * 0.22, 0.47, 0)
+    }
+    if (look % 4 === 2) box(head, metal, 0, 0.13, 0.374, 0.65, 0.046, 0.068)
+    if (look % 4 === 3) oval(head, ivory, 0, -0.117, 0.35, 0.186, 0.055, 0.037)
+    if (look % 4 === 0) ring(head, bronze, 0.21, 0.024, 0, 0.33)
+    bake(head)
+    const hand = group(chest, 0.38, 0.59, 0.08)
+    oval(hand, outfit, 0.05, 0.26, 0, 0.139, 0.34, 0.153)
+    oval(hand, glove, 0.05, 0.59, 0, 0.148, 0.15, 0.146)
+    box(hand, gavel, 0.05, 0.81, 0, 0.059, 0.51, 0.08)
+    box(hand, gavel, 0.05, 1.04, 0, 0.39, 0.148, 0.143)
+    bake(hand)
+    const pet = group(actor, 0.57, 0.72, 0.33)
+    if (gear[3]) {
+      const fur = custom(3, bronze)
+      oval(pet, fur, 0, 0, 0, 0.2, 0.2, 0.18)
+      for (const d of [-1, 1]) {
+        mesh(pet, fur, new T.ConeGeometry(0.088, 0.19, 5), d * 0.102, 0.179, 0)
+        oval(pet, black, d * 0.071, 0, 0.167, 0.035, 0.045, 0.024)
+      }
+      bake(pet)
+    }
+    return { actor, chest, hand, head, pet }
+  })
   const face = group(host, 0, 1.71, 0.09)
   const fixed = group(face)
   oval(fixed, skin, 0, 0, 0, 0.36, 0.443, 0.34)
@@ -203,6 +355,7 @@ export function hall(
   for (const s of [-1, 1]) box(door, neon, s * 0.4, 0.94, 1.02, 0.032, 0.41, 0.025)
   box(door, bronze, 0, 0.91, 1.04, 0.28, 0.23, 0.08)
   ring(door, bronze, 0.09, 0.025, 1.04, 1.04)
+  const shelf = box(locker, metal, 0, 1, 0.03, 2.86, 0.047, 1.7)
   bake(frame)
   bake(door)
   const debris = group(scene)
@@ -235,11 +388,48 @@ export function hall(
       vy: 2.6 + (i % 7) * 0.56,
     }
   })
+  let lastLeader: number | null | undefined,
+    call = 0
   return (pose: Pose, time: number, wind: number, flight: number, kick: number, aspect: number) => {
     const motion = pose.reduced ? 0 : 1
     const talk = motion * (Math.abs(kick) * 4 + wind + Math.max(0, 1 - flight) * Number(pose.opened))
     host.visible = !pose.collection
-    host.position.x = -Math.min(2.82, 2.55 * aspect - 0.46)
+    if (lastLeader !== pose.leader) {
+      call = time
+      lastLeader = pose.leader
+    }
+    const age = time - call
+    const point = pose.leader != null && age < 2 && motion ? Math.sin((Math.PI * age) / 2) : 0
+    const step = motion * 0.29 * Math.sin(1.48 * time)
+    desk.visible = host.visible
+    desk.position.x = -Math.min(2.82, 2.55 * aspect - 0.46)
+    desk.rotation.y = 0.42
+    desk.scale.setScalar(aspect < 1.42 ? 0.9 : 1.06)
+    host.position.x = desk.position.x + step
+    host.position.z = -1.58 - 0.18 * Math.sin(time * 1.48) * motion
+    pointer.rotation.set(-0.24 + point * 0.48, 0, -1.38 + point * 1.72)
+    pointer.visible = !!point
+    legs.forEach((leg, i) => (leg.rotation.x = motion * 0.41 * Math.sin(time * 5 + i * Math.PI)))
+    bidders.forEach(({ actor, chest, hand, head, pet }, i) => {
+      const lead = i === pose.leader,
+        won = i === pose.winner,
+        over = pose.winner !== undefined
+      const width = Math.min(3.22, 2.35 * aspect)
+      const x = bidders.length > 1 ? -0.62 * width + (1.6 * width * i) / (bidders.length - 1) : 0
+      actor.position.set(x, 0.12 + Math.sin(time * 6) * 0.075 * Number(won) * motion, -3.22 + 0.08 * x * x)
+      actor.scale.setScalar(bidders.length > 5 ? 0.82 : 1.06)
+      actor.rotation.y = -x * 0.245
+      const lift = lead || won
+      hand.rotation.z = T.MathUtils.lerp(
+        hand.rotation.z,
+        lift ? -0.24 - 0.15 * Math.sin(time * 9) * motion : -2.96,
+        0.24,
+      )
+      chest.rotation.x = over && !won ? 0.67 : lead ? 0.2 : motion * Math.sin(time * 1.7 + i) * 0.045
+      head.rotation.y = motion * Math.cos(time * 0.88 + i) * 0.34
+      head.rotation.z = motion * Math.sin(time * 2 + i) * (won ? 0.24 : 0.052)
+      pet.position.y = 0.78 + motion * 0.075 * Math.sin(time * 4 + i)
+    })
     host.position.y = 0.18
     host.scale.setScalar(aspect < 1.42 ? 0.9 : 1.06)
     host.rotation.y = 0.43
@@ -255,9 +445,10 @@ export function hall(
     })
     arm.rotation.x = 0.49 + wind ** 5 * 0.98 + 0.24 * kick
     arm.rotation.z = -0.27 + wind * 0.4
+    shelf.visible = !!pose.garage
     locker.visible = !!pose.storage
-    door.position.y = Math.min(1, flight * 2.9) * 2.5
-    door.visible = flight < 0.35
+    door.position.y = pose.garage ? 2.6 : Math.min(1, flight * 2.9) * 2.5
+    door.visible = !pose.garage && flight < 0.35
     locker.visible && (locker.scale.y = 1 - 0.85 * easeOut(flight * 2))
     const tier = pose.tier ?? 0
     // Blue jets, violet spirals, gold rain and a double orbital burst.

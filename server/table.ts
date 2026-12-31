@@ -1,6 +1,6 @@
 import { dayOf, seasonOf } from '../src/rewards'
 import { getCup, stage, valid } from './arena'
-import { score, standings } from '../src/rules'
+import { needsFriends, score, standings } from '../src/rules'
 import { result } from '../src/game'
 import type { LotLog } from '../src/ranking'
 import { Room } from './room'
@@ -78,17 +78,18 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
       ? action.name.trim()
       : ''
   const solo = action?.type === 'CREATE' && action.solo === true
-  let bidder: { handle: string; look: number; elo: number } | null = null
+  let bidder: { handle: string; look: number; elo: number; gear: string | null } | null = null
   if (action?.type === 'CREATE' || action?.type === 'JOIN') {
     if (owner)
       bidder = await db
-        .prepare('SELECT handle,elo,look+style*48 AS look FROM bidders WHERE owner=?')
+        .prepare(
+          "SELECT handle,elo,look+style*48 AS look,json_extract(vault,'$.gear') gear FROM bidders WHERE owner=?",
+        )
         .bind(owner)
         .first()
     if ((solo || action.ranked) && (!bidder || name !== bidder.handle))
       return { error: 'Profile changed. Sign in again before playing.' }
-    if (solo && ['Mystery Duo', 'Impostor', 'Traitor'].includes(action.config?.mode ?? ''))
-      return { error: 'This mode needs a partner.' }
+    if (solo && needsFriends(action.config?.mode)) return { error: 'This mode needs a partner.' }
     if (
       !bidder &&
       /^[a-z0-9_]{3,12}$/i.test(name) &&
@@ -101,6 +102,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
       action.config = {
         mode: action.config?.mode ?? 'Classic',
         venue: action.config?.venue ?? 'Vault',
+        house: solo ? undefined : action.config?.house,
         look: bidder.look,
       }
     }
@@ -171,7 +173,8 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
     const room = new Room(),
       seat = room.add(name, action.config),
       now = Date.now()
-    if (bidder) room.members[0].look = bidder.look
+    if (bidder) Object.assign(room.members[0], { look: bidder.look, gear: JSON.parse(bidder.gear ?? '[]') })
+    room.competitive = !!opts.pool || solo
     if (solo) room.startSolo(now)
     const state = JSON.stringify({
       solo,
@@ -239,6 +242,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
     const now = Date.now()
     const data: Table = JSON.parse(row.state)
     const room = Room.load(data.room)
+    room.competitive = !!data.pool || !!data.solo
     const initial = room.game
     const players = data.players.filter((p) => now - p.seen < (data.solo ? soloExpiry : grace))
     if (!players.length) return missing
@@ -267,7 +271,11 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
           seen: now,
           seq,
         }
-        if (bidder) room.members.find((m) => m.seat === me!.seat)!.look = bidder.look
+        if (bidder)
+          Object.assign(
+            room.members.find((m) => m.seat === me!.seat)!,
+            { look: bidder.look, gear: JSON.parse(bidder.gear ?? '[]') },
+          )
         claimed = !!ticket
         players.push(me)
         if (data.target === players.length) {
@@ -303,6 +311,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
         if (target.players[0].owner !== me.owner && now - target.players[0].seen < grace) {
           const seat = host.add(member.name)
           host.members[1].look = member.look
+          host.members[1].gear = member.gear
           for (const m of host.members) m.ready = true
           host.act(host.host, { type: 'BEGIN' }, now)
           target.players.push({ ...me, seen: now, seat })
@@ -347,7 +356,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
       if (action.type === 'LEAVE') {
         room.remove(me.seat, now)
         players.splice(players.indexOf(me), 1)
-      } else if (!data.pool || !['RESTART', 'TOGGLE', 'BEGIN'].includes(action.type))
+      } else if (!data.pool || !['RESTART', 'TOGGLE', 'BEGIN', 'VOTE', 'PARTY', 'BUY'].includes(action.type))
         room.act(me.seat, action, now)
     }
     if (data.solo && !room.game && players.length) room.startSolo(now)
@@ -365,8 +374,8 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
       winner: data.winner,
     }
     if (current && current.round !== initial?.round && current.phase === 'INSPECT') {
-      const counts = [0, 1, 2, 3].map(
-        (i) => Object.values(data.votes ?? {}).filter((v) => v === i + 1).length,
+      const counts = current.cash.map(
+        (_, i) => Object.values(data.votes ?? {}).filter((v) => v === i + 1).length,
       )
       const high = Math.max(...counts)
       if (initial && high > 0 && counts.indexOf(high) === counts.lastIndexOf(high))
@@ -441,6 +450,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
         if (current && (finished || delta !== undefined)) {
           const entry = {
             mode: current.mode,
+            win: reward(current, player.seat).wins,
             venue: current.venue,
             names: data.room.labels,
             seat: player.seat,

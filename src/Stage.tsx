@@ -107,7 +107,7 @@ export const Stage = memo(function Stage(props: StageProps) {
             <svg viewBox="0 0 100 100" className="sprite" aria-hidden="true">
               <path
                 d={item.icon}
-                fill={index === 19 ? '#ffbf37' : '#5edbec'}
+                fill={item.revealColor}
                 stroke="#221716"
                 strokeWidth="3"
                 fillRule="evenodd"
@@ -120,7 +120,7 @@ export const Stage = memo(function Stage(props: StageProps) {
                   strokeWidth="3"
                 />
               ) : (
-                <path d="M36 64h27" stroke="#142338" strokeWidth="6" />
+                index === 20 && <path d="M36 64h27" stroke="#142338" strokeWidth="6" />
               )}
             </svg>
           )}

@@ -1,3 +1,5 @@
+import { language, setLanguage } from './lang/text'
+import { PartyPanel, Honours } from './PartyPanel'
 import { haptic } from './native'
 import { Vault } from './Vault'
 import { Arena, useSocial, params } from './Arena'
@@ -51,11 +53,12 @@ import './menu.css'
 import './online.css'
 import './expansion.css'
 import './four.css'
+import './party.css'
 import { AccountPanel, Leaderboard, useAccount } from './Account'
 import type { Bidder } from './ranking'
 import { Market, TableFX, useDrama } from './Drama'
 import { DuoVoice } from './DuoVoice'
-import { award, Club, Look, Progress, readSetup, save } from './Profile'
+import { award, PlaySetup, Club, Look, Progress, readSetup, save } from './Profile'
 import { ClipButton, useReplay } from './Replay'
 import {
   raises,
@@ -82,7 +85,7 @@ const info: Record<Tool, string> = {
 }
 const colors = ['#ffbe39', '#ff6066', '#bf90ff', '#51d6ac']
 const portrait = (i: number) =>
-  ({ '--accent': colors[i], '--x': i % 2 ? '100%' : '0%', '--y': i > 1 ? '100%' : '0%' }) as CSSProperties
+  ({ '--accent': colors[i % 4], '--x': i % 2 ? '100%' : '0%', '--y': i > 1 ? '100%' : '0%' }) as CSSProperties
 const playerNames = (s: State) =>
   s.online?.names ?? (s.mode === 'Boss Auction' ? [...names.slice(0, 3), 'Baron'] : names)
 const avatarFor = (s: State, i: number) => portrait(s.online?.seats[i] ?? i)
@@ -108,7 +111,7 @@ function Bidders({ s }: { s: State }) {
     <section className="panel bidders">
       <h2>
         <Users />
-        Bidders<span className="ml-auto dim">4</span>
+        Bidders<span className="ml-auto dim">{s.cash.length}</span>
       </h2>
       <div className="roster">
         {playerNames(s).map((name, i) => (
@@ -119,7 +122,7 @@ function Bidders({ s }: { s: State }) {
           >
             <Look value={s.looks[i]} />
             <div className="person-info">
-              <b title={name}>
+              <b title={name} translate={s.online && i > 0 ? 'no' : undefined}>
                 {s.teams ? (s.teams[i] === 0 ? 'A · ' : 'B · ') : ''}
                 {s.online && i === 0 ? 'You' : name}
               </b>
@@ -184,7 +187,7 @@ function TableTalk({
           >
             <Look value={s.looks[seat]} />
             <div>
-              <b>{playerNames(s)[seat]}</b>
+              <b translate="no">{playerNames(s)[seat]}</b>
               <p>{text}</p>
             </div>
           </div>
@@ -332,7 +335,7 @@ function Inspect({ s, send }: { s: State; send: Send }) {
                 aria-label={tool + ' — ' + info[tool]}
                 key={tool}
                 className={'tool ' + (tool === s.tool ? 'selected' : '')}
-                disabled={!!s.tool || s.passed[0]}
+                disabled={!!s.tool || s.passed[0] || s.event === 'No tools'}
                 onClick={() => useTool(tool)}
               >
                 <Equipment tool={tool} />
@@ -392,7 +395,7 @@ function Controls({ s, send }: { s: State; send: Send }) {
             <ChevronsRight className="arrows" />
           </button>
         ) : (
-          <div className="bid-buttons">
+          <div className={'bid-buttons ' + (s.online?.party?.reversed ? 'reversed' : '')}>
             {s.leader === null ? (
               <button
                 className="bid open-bid"
@@ -531,7 +534,12 @@ function End({
   const collector = s.debt[0] > s.cash[0] && s.debt[0] > 0
   return (
     <div className="overlay">
-      <div className="dialog end" role="dialog" aria-modal="true" aria-label="Final scores">
+      <div
+        className={'dialog end' + (order.length > 4 ? ' full-table' : '')}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Final scores"
+      >
         <Trophy size={40} className="gold mx-auto" />
         <h3>
           {collector
@@ -556,7 +564,7 @@ function End({
                   : 'Final net worth'}
         </p>
         {order.map((i) => (
-          <div className="rank" key={i} style={avatarFor(s, i)}>
+          <div className="rank" data-winner={!tie && i === order[0]} key={i} style={avatarFor(s, i)}>
             <span>
               {score(s, i) === -Infinity
                 ? 'OUT'
@@ -573,10 +581,11 @@ function End({
             </strong>
           </div>
         ))}
+        <Honours s={s} />
         <Progress profile={profile} />
         <ClipButton />
         <button
-          autoFocus
+          autoFocus={order.length <= 4}
           className="primary w-full"
           disabled={s.online?.ready[0]}
           onClick={() => (pool ? leave() : send({ type: 'RESTART', deal: deal() }))}
@@ -621,6 +630,7 @@ function restoreSolo() {
   return initial(deal())
 }
 function App() {
+  const [locale, localize] = useState(language)
   const [solo, local] = useReducer(reducer, undefined, restoreSolo)
   const account = useAccount()
   const { profile } = account
@@ -628,6 +638,8 @@ function App() {
   const social = useSocial(profile?.handle)
   const [setup, configure] = useState(readSetup)
   const config = profile ? { ...setup, look: profile.look } : setup
+  const [roomSetup, preselect] = useState<typeof setup>()
+  const [practice, practiceOnly] = useState(false)
   const [announce, talk] = useState(() => setting('announce') !== 'false')
   useEffect(() => {
     save('setup', setup)
@@ -736,18 +748,20 @@ function App() {
   }, [solo, live, tour])
   const lastPhase = useRef(s.phase)
   const dialog = useRef<HTMLDialogElement>(null)
-  function startRanked() {
+  function startRanked(choice = config) {
     if (!profile) return
     local({ type: 'HOME', deal: deal() })
-    room.connect(profile.handle, undefined, config, true)
+    room.connect(profile.handle, undefined, choice, true)
   }
-  function play(replay = false, skipTour = false) {
+  function play(choice: typeof setup, replay = false) {
+    practiceOnly(replay)
+    if (!replay) configure({ ...setup, mode: choice.mode, venue: choice.venue })
     if (modal) show(null)
-    const teach = (!seen || replay) && !skipTour
+    const teach = !seen || replay
     if (teach) guide(0)
-    if (profile && !teach) startRanked()
+    if (profile && !teach) startRanked(choice)
     else {
-      local({ type: 'CONFIG', config })
+      local({ type: 'CONFIG', config: choice })
       local({ type: 'READY' })
     }
     audio.play('metal', 0.55)
@@ -758,7 +772,7 @@ function App() {
     local({ type: 'HOME', deal: deal() })
   }
   useEffect(() => {
-    if (live || tour >= 0 || (!bidding && !opening) || s.paused) return
+    if (live || tour >= 0 || (!bidding && !opening && !s.preview) || s.paused) return
     let start = performance.now()
     const id = setInterval(() => {
       const now = performance.now()
@@ -766,7 +780,7 @@ function App() {
       start = now
     }, 50)
     return () => clearInterval(id)
-  }, [bidding, opening, s.paused, !!live, tour])
+  }, [bidding, opening, !!s.preview, s.paused, !!live, tour])
   useEffect(() => {
     if (s.phase === 'REVEAL' && lastPhase.current !== 'REVEAL') {
       if (!reduce) haptic('slam')
@@ -812,6 +826,7 @@ function App() {
       history.replaceState(null, '', invite ? '/?room=' + encodeURIComponent(invite) : '/')
       if (!m && invite) m = 'Multiplayer'
     }
+    if (modal === 'Multiplayer') preselect(undefined)
     if (modal === 'Multiplayer' && !m) {
       room.leave()
       setInvite('')
@@ -841,11 +856,10 @@ function App() {
       )}
       {menu ? (
         <Menu
-          mode={config.mode}
           account={account}
           alerts={social.count}
           blocked={account.busy || room.connecting}
-          play={() => play()}
+          play={() => show('Choose a mode')}
           show={show}
           muted={muted}
           toggle={() => mute(!muted)}
@@ -887,23 +901,37 @@ function App() {
               </nav>
             </div>
           </header>
-          <div className={'room venue-' + s.venue}>
+          <div className={'room venue-' + s.venue + (s.cash.length > 4 ? ' crowd' : '')}>
             <div className="stage">
               <Venue place={s.venue} />
               <TableFX s={s} />
+              <PartyPanel key={s.match + s.round} s={s} post={room.post} />
               {s.online?.impostor && (
                 <div className="plant">
                   Mislead{' '}
-                  {[1, 2, 3].map((target) => (
-                    <button key={target} onClick={() => room.post({ type: 'FAKE', target, round: s.round })}>
-                      {playerNames(s)[target]}
-                    </button>
-                  ))}
+                  {s.cash
+                    .map((_, i) => i)
+                    .slice(1)
+                    .map((target) => (
+                      <button
+                        key={target}
+                        onClick={() => room.post({ type: 'FAKE', target, round: s.round })}
+                      >
+                        {playerNames(s)[target]}
+                      </button>
+                    ))}
                 </div>
               )}
               <Stage
                 venue={s.venue}
-                storage={s.mode === 'Storage Wars'}
+                storage={s.mode.startsWith('Storage Wars')}
+                garage={s.online ? s.online.garage : s.preview ? s.cargo : undefined}
+                players={s.looks}
+                gear={s.online?.gear}
+                leader={s.leader}
+                allIn={s.leader !== null && s.price === s.cash[s.leader]}
+                boom={boom}
+                winner={s.phase === 'GAME_OVER' ? standings(s)[0] : undefined}
                 cargo={s.cargo}
                 tier={s.tier}
                 golden={golden(s)}
@@ -917,7 +945,7 @@ function App() {
                 urgent={bidding && seconds <= 3}
                 price={s.price}
                 scanning={!s.opened && s.tool === 'X-Ray Strip'}
-                paused={s.paused || s.phase === 'GAME_OVER'}
+                paused={s.paused}
                 reduced={reduce}
               />
               {bidding && s.leader !== null && (
@@ -937,7 +965,9 @@ function App() {
                   coins
                 </div>
               )}
-              {s.opened && s.phase !== 'GAME_OVER' && <Market s={s} send={send} />}
+              {s.opened && s.phase !== 'GAME_OVER' && (
+                <Market s={s} send={send} ranked={!!room.frame?.lobby.pool} />
+              )}
               {((!s.opened && s.event) || s.online?.secret || s.online?.jammed) && (
                 <div className="table-event">
                   {s.online?.secret || s.event || s.online?.jammed + ' · Audience forced pass'}
@@ -960,7 +990,7 @@ function App() {
                       {seconds <= 1 ? 'Going twice…' : seconds <= 3 ? 'Going once…' : 'Live bidding'}{' '}
                       <strong>{pad(seconds)}s</strong>
                     </div>
-                    <i style={{ transform: 'scaleX(' + s.time / 10000 + ')' }} />
+                    <i style={{ transform: 'scaleX(' + s.time / (s.limit ?? 10000) + ')' }} />
                   </div>
                 ) : (
                   <div className="phase-pill">
@@ -1029,11 +1059,15 @@ function App() {
       {tour >= 0 && (
         <Tour
           volume={muted ? 0 : volume}
+          mode={solo.mode}
           step={tour}
           move={guide}
           finish={() => {
             finishTour()
-            startRanked()
+            if (practice) {
+              home()
+              show('Choose a mode')
+            } else startRanked()
           }}
         />
       )}
@@ -1055,7 +1089,17 @@ function App() {
           {room.offline && <p role="status">Reconnecting to your seat…</p>}
           <h3>{modal === 'Multiplayer' && room.frame ? 'Room lobby' : modal}</h3>
           {live && <p className="network-warning">Live room · The clock keeps running.</p>}
-          {modal === 'Reward vault' ? (
+          {modal === 'Choose a mode' ? (
+            <PlaySetup
+              config={config}
+              blocked={account.busy || room.connecting}
+              solo={play}
+              host={(choice) => {
+                preselect(choice)
+                show('Multiplayer')
+              }}
+            />
+          ) : modal === 'Reward vault' ? (
             <Vault account={account} signIn={() => show('Account')} reduced={reduce} />
           ) : modal === 'Arena' ? (
             <Arena room={room} social={social} signIn={() => show('Account')} />
@@ -1095,6 +1139,7 @@ function App() {
                   </button>
                 )}
                 <Multiplayer
+                  initialSetup={roomSetup}
                   social={social}
                   room={room}
                   invite={invite}
@@ -1111,13 +1156,13 @@ function App() {
                   menu
                     ? () => {
                         finishTour()
-                        play(false, true)
+                        show('Choose a mode')
                       }
                     : () => show(null)
                 }
               />
               {menu && (
-                <button className="home-link" onClick={() => play(true)}>
+                <button className="home-link" onClick={() => play({ ...config, mode: 'Classic' }, true)}>
                   <ScanLine size={18} /> Guided table tour
                 </button>
               )}
@@ -1129,11 +1174,11 @@ function App() {
                 <strong>SILENT AUCTION</strong>
               </div>
               <p>
-                An underground blind auction for up to four friends. AI rivals fill empty seats. Every crate
+                An underground blind auction for up to eight friends. AI rivals fill empty seats. Every crate
                 has a secret. Every bidder has a reason to lie.
               </p>
               <p>
-                Version 4.0 · 12 modes, {items.length} possible finds and one tool per round. All money is
+                Version 5.0 · 20 modes, {items.length} possible finds and one tool per round. All money is
                 fictional. Solo play works offline. Multiplayer needs a shared server.
               </p>
               <button className="primary w-full" onClick={() => show('How to play')}>
@@ -1159,6 +1204,20 @@ function App() {
             <Gallery reduced={reduce} />
           ) : (
             <>
+              <label>
+                Language{' '}
+                <select
+                  className="language5"
+                  value={locale}
+                  onChange={(e) => {
+                    setLanguage(e.target.value)
+                    localize(e.target.value)
+                  }}
+                >
+                  <option value="en">English</option>
+                  <option value="sr">Srpski</option>
+                </select>
+              </label>
               <label>
                 Sound volume{' '}
                 <input

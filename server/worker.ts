@@ -6,7 +6,11 @@ declare const GAME_HTML: string
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { 'cache-control': 'private, no-store' } })
 export default {
-  async fetch(req: Request, env: { DB: DB } & Push, ctx?: { waitUntil: (p: Promise<unknown>) => void }) {
+  async fetch(
+    req: Request,
+    env: { DB: DB; TURN_SECRET?: string; TURN_URL?: string } & Push,
+    ctx?: { waitUntil: (p: Promise<unknown>) => void },
+  ) {
     const url = new URL(req.url)
     if (url.pathname === '/alerts.js')
       return new Response(sw, { headers: { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-cache' } })
@@ -34,6 +38,26 @@ export default {
     try {
       const user = await identity(req, env.DB)
       if (url.pathname === '/api/account') {
+        if (packet.action === 'ice') {
+          if (!user.owner || !env.TURN_SECRET || !env.TURN_URL) return json({})
+          const username = Math.floor(Date.now() / 1000 + 3600) + ':' + crypto.randomUUID()
+          const encode = new TextEncoder()
+          const key = await crypto.subtle.importKey(
+            'raw',
+            encode.encode(env.TURN_SECRET),
+            { name: 'HMAC', hash: 'SHA-1' },
+            false,
+            ['sign'],
+          )
+          const signature = await crypto.subtle.sign('HMAC', key, encode.encode(username))
+          return json({
+            ice: {
+              urls: env.TURN_URL.split(','),
+              username,
+              credential: btoa(String.fromCharCode(...new Uint8Array(signature))),
+            },
+          })
+        }
         if (packet.action === 'watch') return json(await watch(env.DB, user.owner, packet))
         if (
           user.owner &&

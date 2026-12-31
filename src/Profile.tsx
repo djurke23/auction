@@ -1,8 +1,18 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { styles } from './rewards'
-import { Award, Shield, MapPin, Gamepad2 } from 'lucide-react'
+import { Award, MapPin, Gamepad2, Users, Play, Check } from 'lucide-react'
 import { rank, reward, type Bidder } from './ranking'
-import { descriptions, modes, venues, settings, type Settings } from './rules'
+import { Art } from './Equipment'
+import {
+  descriptions,
+  modes,
+  venues,
+  settings,
+  needsFriends,
+  type Mode,
+  type Venue,
+  type Settings,
+} from './rules'
 import { money, type State } from './game'
 import { ClipButton } from './Replay'
 
@@ -154,54 +164,159 @@ export function Look({ value }: { value: number }) {
     </div>
   )
 }
-type Picker = { config: Settings; change: (s: Settings) => void; multi?: boolean }
-export function ModePicker({ config, change, multi }: Picker) {
+const modeArt: Record<Mode, number> = {
+  'Storage Wars 2.0': 15,
+  'Secret Roles': 17,
+  'Hot Potato': 3,
+  'Trust Issues': 16,
+  'Fake or Real': 9,
+  Jackpot: 6,
+  'Chaos Mode': 5,
+  'King of the Table': 13,
+  Classic: 23,
+  'Storage Wars': 11,
+  'Russian Roulette': 3,
+  Millionaire: 19,
+  'Team Battle': 22,
+  'Endless Auction': 1,
+  'Boss Auction': 0,
+  Impostor: 4,
+  'Sudden Death': 8,
+  'Mystery Duo': 21,
+  'Night Shift': 20,
+  Traitor: 7,
+}
+
+type Choice = { mode: Mode | null; venue: Venue }
+export function ModePicker({
+  config,
+  change,
+  full = false,
+}: {
+  config: Choice
+  change: (choice: { mode: Mode; venue: Venue }) => void
+  full?: boolean
+}) {
+  const [venue, setVenue] = useState(config.venue)
+  const mode = config.mode
+  const [group, filter] = useState(config.mode && modes.indexOf(config.mode) >= 10 ? 1 : 0)
+  const offline = location.protocol === 'file:'
   return (
     <div className="setup-picks">
-      <h4>
-        <Gamepad2 /> Game mode
-      </h4>
-      <div>
+      {!full && (
+        <h4>
+          <Gamepad2 /> Game mode
+        </h4>
+      )}
+      <section className="five-filter">
+        {['Party • 5.0', 'Originals'].map((label, i) => (
+          <button key={label} type="button" aria-pressed={i === group} onClick={() => filter(i)}>
+            {label}
+          </button>
+        ))}
+      </section>
+      <div role="group" aria-label="Game mode">
         {modes
-          .filter((m) => multi || !['Impostor', 'Traitor', 'Mystery Duo'].includes(m))
-          .map((mode) => (
+          .slice(group * 10, group * 10 + 10)
+          .filter((m) => !offline || !needsFriends(m))
+          .map((m) => (
             <button
               type="button"
-              key={mode}
-              aria-pressed={mode === config.mode}
-              onClick={() => change({ ...config, mode })}
+              key={m}
+              aria-pressed={m === mode}
+              aria-label={m}
+              onClick={() => change({ mode: m, venue })}
             >
-              {mode}
+              {full && (
+                <>
+                  <Art index={modeArt[m]} />
+                  {needsFriends(m) && <Users className="friends-only" aria-label="Multiplayer only" />}
+                  {mode === m && <Check className="mode-check" aria-hidden />}
+                </>
+              )}
+              {m}
             </button>
           ))}
       </div>
-      <p>
-        {descriptions[config.mode] ??
-          (config.mode === 'Classic'
-            ? 'Five rounds. Trade tricks between lots. The golden finale pays double or nothing.'
-            : config.mode === 'Sudden Death'
-              ? 'Unlimited cash. Two losses or a bomb knock you out. If everyone passes, a rotating seat buys for $100.'
-              : config.mode === 'Traitor'
-                ? 'One random player sees the item each round. Spot the liar before the reveal.'
-                : config.mode === 'Night Shift'
-                  ? 'A random event changes the clock, opening bid or crate rarity each round.'
-                  : 'Two friends, one wallet, different clues. Enable voice chat at the table.')}
+      <p aria-live="polite">
+        {mode ? (
+          <>
+            <b>
+              {mode} · {needsFriends(mode) ? 'Multiplayer only · ' : ''}
+            </b>
+            {descriptions[mode]}
+          </>
+        ) : (
+          <>
+            Choose a mode to see its rules.
+            {!offline && (
+              <>
+                {' '}
+                <Users aria-hidden size={15} /> marks modes that require friends.
+              </>
+            )}
+          </>
+        )}
       </p>
       <h4>
         <MapPin /> Venue
       </h4>
-      <div>
-        {venues.map((venue) => (
+      <div role="group" aria-label="Venue">
+        {venues.map((v) => (
           <button
             type="button"
-            key={venue}
-            className={'pick-' + venue}
-            aria-pressed={venue === config.venue}
-            onClick={() => change({ ...config, venue })}
+            key={v}
+            className={'pick-' + v}
+            aria-pressed={v === venue}
+            onClick={() => {
+              setVenue(v)
+              if (mode) change({ mode, venue: v })
+            }}
           >
-            {venue}
+            {v}
           </button>
         ))}
+      </div>
+    </div>
+  )
+}
+export function PlaySetup({
+  config,
+  solo,
+  host,
+  blocked,
+}: {
+  config: Settings
+  solo: (choice: Settings) => void
+  host: (choice: Settings) => void
+  blocked: boolean
+}) {
+  const [choice, select] = useState<Settings | null>(null)
+  const friends = needsFriends(choice?.mode)
+  return (
+    <div className="play-setup">
+      <ModePicker
+        full
+        config={choice ?? { mode: null, venue: config.venue }}
+        change={(next) => select({ ...config, ...next })}
+      />
+      <div className="play-options">
+        {!friends && (
+          <button className="primary" disabled={!choice || blocked} onClick={() => choice && solo(choice)}>
+            <Play size={18} fill="currentColor" />
+            Play solo
+          </button>
+        )}
+        {location.protocol !== 'file:' && (
+          <button
+            className={friends ? 'primary' : 'host-option'}
+            disabled={!choice || blocked}
+            onClick={() => choice && host(choice)}
+          >
+            <Users size={20} />
+            Host room
+          </button>
+        )}
       </div>
     </div>
   )
@@ -214,7 +329,9 @@ export function Club({
   busy,
   error,
   account,
-}: Picker & {
+}: {
+  config: Settings
+  change: (s: Settings) => void
   done: () => void
   profile: Bidder | null
   busy: boolean
@@ -259,10 +376,6 @@ export function Club({
             )
           })}
         </div>
-      </div>
-      <ModePicker config={config} change={change} />
-      <div className="duo-note">
-        <Shield size={15} /> Mystery Duo, Traitor and Impostor are in Multiplayer.
       </div>
       <ClipButton />
       <button className="primary w-full" onClick={done}>

@@ -65,6 +65,7 @@ export function cloudTable(
     const timeout = setTimeout(() => controller.abort(), 5000)
     let delay = 550
     try {
+      const sent = performance.now()
       const response = await fetch(import.meta.env.VITE_TABLE_API, {
         ...options(action),
         signal: controller.signal,
@@ -78,8 +79,19 @@ export function cloudTable(
         code = data.lobby.code
         persist()
         const game = data.game
+        const lag = Math.min(500, (performance.now() - sent) / 2)
+        if (game?.phase === 'BIDDING') game.time = Math.max(0, game.time - lag)
+        if (game?.online?.previewMs) game.online.previewMs = Math.max(0, game.online.previewMs - lag)
         delay =
-          game?.phase === 'BIDDING' ? 175 : game?.phase === 'REVEAL' && !game.opened ? 145 : game ? 460 : 820
+          game?.phase === 'BIDDING'
+            ? game.time < 2000
+              ? 95
+              : 195
+            : game?.phase === 'REVEAL' && !game.opened
+              ? 145
+              : game
+                ? 460
+                : 820
       }
       receive(data)
     } catch {

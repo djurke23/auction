@@ -2,13 +2,116 @@ import { useEffect, useRef, useState } from 'react'
 import { Film, Download, X } from 'lucide-react'
 import { money, result, type State } from './game'
 import { names } from './bidders'
+import { faces } from './rules'
 import { audio } from './audio'
-type Clip = { blob: Blob; url: string; label: string; impact: number }
+type Clip = { match: string; blob: Blob; url: string; label: string; impact: number }
 let clips: Clip[] = []
 const listeners = new EventTarget()
+// Re-encode just the top moments. The source clips have no mic tracks.
+let rendering = ''
+async function recap(match: string) {
+  if (rendering === match || document.hidden) return
+  const best = clips
+    .filter((clip) => clip.match === match)
+    .sort((a, b) => b.impact - a.impact)
+    .slice(0, 3)
+  if (!best.length) return
+  rendering = match
+  const source = document.createElement('video')
+  source.playsInline = true
+  source.muted = true
+  source.loop = true
+  const canvas = document.createElement('canvas')
+  canvas.width = 576
+  canvas.height = 1024
+  const ctx = canvas.getContext('2d')!
+  const stream = canvas.captureStream(25)
+  let timer = 0,
+    done = 0
+  const clean = () => {
+    clearInterval(timer)
+    clearTimeout(done)
+    document.removeEventListener('visibilitychange', cancel)
+    stream.getTracks().forEach((t) => t.stop())
+    source.pause()
+    source.removeAttribute('src')
+    source.load()
+  }
+  let recorder: MediaRecorder | undefined
+  const cancel = () => {
+    if (recorder?.state === 'recording') {
+      recorder.onstop = null
+      recorder.stop()
+    }
+    clean()
+  }
+  try {
+    const frames: Blob[] = []
+    recorder = new MediaRecorder(stream, { mimeType: best[0].blob.type, videoBitsPerSecond: 2700000 })
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) frames.push(e.data)
+    }
+    recorder.onstop = () => {
+      clean()
+      if (!frames.length) return
+      const blob = new Blob(frames, { type: recorder!.mimeType })
+      if (clips.length >= 5) URL.revokeObjectURL(clips.pop()!.url)
+      clips = [
+        { match, label: 'Top moments · 15s', url: URL.createObjectURL(blob), blob, impact: Infinity },
+        ...clips,
+      ]
+      listeners.dispatchEvent(new Event('ready'))
+    }
+    document.addEventListener('visibilitychange', cancel)
+    source.src = URL.createObjectURL(best[0].blob)
+    const first = source.src
+    try {
+      await source.play()
+    } finally {
+      URL.revokeObjectURL(first)
+    }
+    const start = performance.now()
+    let last = 0
+    const draw = () => {
+      const ms = performance.now() - start,
+        part = Math.min(2, Math.floor(ms / 5000))
+      if (part !== last) {
+        last = part
+        const url = URL.createObjectURL(best[part % best.length].blob)
+        source.src = url
+        void source
+          .play()
+          .catch(cancel)
+          .finally(() => URL.revokeObjectURL(url))
+      }
+      if (source.readyState < 2) return
+      ctx.drawImage(source, 0, 0)
+      ctx.fillStyle = '#161116'
+      ctx.fillRect(0, 955, 576, 69)
+      ctx.fillStyle = '#ffbf44'
+      ctx.fillRect(0, 1016, (576 * ms) / 15000, 8)
+      ctx.font = '700 25px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText('TOP MOMENTS   /   0' + (part + 1), 288, 995)
+    }
+    recorder.start()
+    draw()
+    timer = window.setInterval(draw, 40)
+    done = window.setTimeout(() => {
+      if (recorder?.state === 'recording') recorder.stop()
+    }, 15000)
+  } catch {
+    cancel()
+  }
+}
 export function useReplay(s: State) {
   const ref = useRef(s)
   ref.current = s
+  useEffect(() => {
+    if (s.phase !== 'GAME_OVER') return
+    // Give the last reveal a chance to finish encoding.
+    window.setTimeout(() => void recap(s.match), 4200)
+  }, [s.phase, s.match])
   const opening = s.phase === 'REVEAL' && !s.opened
   useEffect(() => {
     if (!opening || !window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return
@@ -56,9 +159,15 @@ export function useReplay(s: State) {
       const outcome = result(opened)
       const impact = outcome.boom ? 100000 : Math.abs(outcome.net)
       clips.sort((a, b) => b.impact - a.impact)
-      if (clips.length >= 4) URL.revokeObjectURL(clips.pop()!.url)
+      if (clips.length >= 5) URL.revokeObjectURL(clips.pop()!.url)
       clips = [
-        { blob, url: URL.createObjectURL(blob), label: 'Lot ' + s.round + ' · ' + outcome.item.name, impact },
+        {
+          match: s.match,
+          blob,
+          url: URL.createObjectURL(blob),
+          label: 'Lot ' + s.round + ' · ' + outcome.item.name,
+          impact,
+        },
         ...clips,
       ]
       listeners.dispatchEvent(new Event('ready'))
@@ -94,6 +203,13 @@ export function useReplay(s: State) {
           ? 'NO SALE'
           : (s.online?.names ?? names)[s.leader].toUpperCase() + '  ·  ' + money(s.price)
       line(who, 207, 38)
+      if (game.reaction)
+        line(
+          (game.online?.names ?? names)[game.reaction.seat] + '  ' + faces[game.reaction.face],
+          720,
+          36,
+          '#ffcd78',
+        )
       if (opened) {
         const r = result(opened)
         line(r.badge, 802, 72, r.net < 0 ? '#ff725f' : '#ffe466')
@@ -152,7 +268,7 @@ export function ClipButton() {
             .catch(() => {})
         }}
       >
-        <Film size={16} /> Replay
+        <Film size={16} /> Replay{list[0]?.impact === Infinity ? ' · 15s' : ''}
       </button>
       <dialog
         className="clip-modal"

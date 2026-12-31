@@ -1,5 +1,7 @@
 import { items } from '../src/items'
 import {
+  pieces,
+  type League,
   recipes,
   limited,
   resale,
@@ -40,8 +42,29 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     const v = w.vault
     const { action, id } = input
     let prize: Reward | undefined
+    if (action === 'league') return { league: await league(db, owner, now) }
     if (action === 'wallet') return { wallet: w }
-    if (
+    if (action === 'case') {
+      const pool = pieces.filter((x) => !v.collection?.includes(x.id))
+      if (!pool.length || w.coins < 120) return { error: 'Case unavailable.' }
+      const drop =
+        pool[Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] * pool.length) / 4294967296)]
+      w.coins -= 120
+      v.collection = [...(v.collection ?? []), drop.id]
+      prize = { gear: drop.id, label: drop.label, coins: 0 }
+    } else if (action === 'wear') {
+      if (typeof id !== 'number' || !v.collection?.includes(id)) return { error: 'Unlock this gear first.' }
+      const slot = pieces[id - 1].slot
+      v.gear ??= Array(6).fill(0)
+      v.gear[slot] = v.gear[slot] === id ? 0 : id
+    } else if (action === 'bonus') {
+      const { tasks } = await league(db, owner, now)
+      const task = tasks.find((t) => t.key === id)
+      if (!task || task.have < task.goal || v.claims?.includes(task.key))
+        return { error: 'Bonus unavailable.' }
+      v.claims = [...(v.claims ?? []).filter((k) => tasks.some((t) => t.key === k)), task.key]
+      prize = { label: task.label, coins: task.coins }
+    } else if (
       (action === 'sell' || action === 'salvage') &&
       typeof id === 'number' &&
       Number.isInteger(id) &&
@@ -116,4 +139,54 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     if (write.meta.changes) return { wallet: w, prize }
   }
   return { error: 'Balance changed. Please try again.' }
+}
+
+// Monday midnight UTC. Only the requester and mutually accepted friends are visible.
+async function league(db: DB, owner: string, now: number): Promise<League> {
+  const week = Math.floor((dayOf(now) + 3) / 7) * 7 - 3
+  const season = seasonOf(now)
+  const mode = ['Jackpot', 'Chaos Mode', 'Storage Wars 2.0', 'Fake or Real'][season % 4]
+  const { results } = await db
+    .prepare(
+      `WITH roster AS (
+ SELECT ? AS id UNION SELECT CASE WHEN a=? THEN b ELSE a END FROM links WHERE accepted=1 AND (a=? OR b=?)
+ ), scores AS (
+ SELECT b.handle name,b.owner=? mine,count(h.match) games,
+ coalesce(sum(json_extract(h.data,'$.win')),0) wins
+ FROM roster JOIN bidders b ON b.owner=roster.id
+ LEFT JOIN history h ON h.owner=b.owner AND h.ended>=? AND json_extract(h.data,'$.forfeit')=0
+ GROUP BY b.owner
+ ) SELECT *,min(games,20)+wins*3 points FROM scores ORDER BY points DESC,wins DESC,name`,
+    )
+    .bind(owner, owner, owner, owner, owner, week * 86400000)
+    .all<League['rows'][number] & { mine: number }>()
+  const played = await db
+    .prepare(
+      `SELECT count(*) n FROM history WHERE owner=? AND ended>=? AND json_extract(data,'$.mode')=? AND json_extract(data,'$.forfeit')=0`,
+    )
+    .bind(owner, Date.UTC(Math.floor(season / 12), season % 12, 1), mode)
+    .first<{ n: number }>()
+  const games = results.reduce((n, r) => n + Math.min(4, r.games), 0)
+  const wins = results.reduce((n, r) => n + Math.min(2, r.wins), 0)
+  const active = results.some((r) => r.mine && r.games)
+  return {
+    rows: results,
+    tasks: [
+      {
+        key: 'crew' + week,
+        label: 'Crew · 6 games (4 per player max)',
+        have: active ? games : 0,
+        goal: 6,
+        coins: 120,
+      },
+      {
+        key: 'wins' + week,
+        label: 'Crew · 3 wins (2 per player max)',
+        have: active ? wins : 0,
+        goal: 3,
+        coins: 180,
+      },
+      { key: 'event' + season, label: 'Monthly · Play ' + mode, have: played?.n ?? 0, goal: 3, coins: 200 },
+    ],
+  }
 }

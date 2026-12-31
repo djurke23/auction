@@ -1,17 +1,28 @@
-# SILENT AUCTION 4.0
+# SILENT AUCTION 5.0
 
 [Play the public game](https://silent-auction.longether512.chatgpt.site/) in a desktop or mobile browser. Use **Multiplayer → Create room**, then share the six-character code or the invitation link. Guests pick a nickname and click **Ready up**. The host starts the auction. All bidding money is fictional.
+
+## Party update
+
+**Play** always opens the mode selector. Switch between Party and Originals for 20 modes. Select **Settings → Language** for English or Serbian Latin. The game uses the device’s available speech voices. Mode names and collectible names stay recognizable across languages.
+
+- **Storage Wars 2.0** gives five seconds to rotate a garage with six finds before the door closes. **Fake or Real** hides $20 counterfeits. **Jackpot** adds 10% of each accepted bid to the final pot. **Chaos Mode** rolls a rule per round.
+- **Secret Roles** awards $200 for completing a private objective. In **Hot Potato**, the last player holding the fuse loses $450. In **Trust Issues**, agree on a partner before bidding and secretly share or betray. In **King of the Table**, the buyer picks the next rule at reveal.
+- Private room hosts can choose rounds, starting bankroll, time, base bomb chance and automatic rematches. Mode-specific rules take precedence. Share a QR code, vote for a venue and mode, then ready up. Rematches require agreement. Smaller formats retain fixed capacities.
+- Open **Party** to send sound effects, declare a value or use one trick while bidding. Offensive tricks are disabled in team formats, Sudden Death, ranked duels and cups. The black market is also disabled in ranked duels and cups.
+- **Vault & shop → Inventory → Gear** has 18 accessories. A case costs 120 earned coins and always drops a new piece. The 105 collectible finds include 84 variants across 14 new model families. **League** shows accepted friends, two weekly crew goals and a rotating monthly challenge. Crew scoring resets Monday at midnight UTC.
+- Signed-in players may use an optional voice relay configured through TURN_URL (comma-separated URLs) and TURN_SECRET (shared secret). The server issues short-lived credentials. Never store secrets in the source tree.
 
 ## Pick a table
 
 - **Storage Wars** auctions a whole locker. One private hint concerns the front find. The server adds three distinct non-explosive finds to the winner's inventory and combines their values.
 - **Russian Roulette** hides one live bomb among six lots. **Millionaire** starts with $100,000 and scales bids and returns. **Endless Auction** restocks AI rivals until a human goes broke or buys a bomb.
 - **Team Battle** shares cash across adjacent pairs. In **Boss Auction**, three seats share $1,500 against the Baron's $2,200. **Impostor** gives a randomly selected human one chance to plant a false clue during each inspection.
-- **Classic** puts four bidders around a table for up to five lots. Solo uses three AI bidders. A room accepts two to four people and fills remaining seats with AI.
+- **Classic** defaults to five lots. Solo uses three AI bidders. A room accepts two to eight people and fills seats with AI up to four.
 - **Sudden Death** gives everyone unlimited funds. Two losing purchases or one bomb eliminate you. The last survivor wins. If nobody bids, the table rotates a mandatory $100 opening purchase among active seats. There is no final round limit or shop in this mode.
-- **Mystery Duo** pairs exactly two friends against two AI bidders. Your team has a shared $1,000 wallet and two different private clues. You cannot bid against your teammate. Each partner may pass independently. Choose **Voice off** to enable your microphone. Both partners must opt in. Voice is available at all multiplayer tables. It uses peer-to-peer WebRTC with STUN. Restrictive networks may block calls because there is no TURN relay. Use HTTPS or localhost for microphone access. Going into the background switches the microphone off.
+- **Mystery Duo** pairs exactly two friends against two AI bidders. Your team has a shared $1,000 wallet and two different private clues. You cannot bid against your teammate. Each partner may pass independently. Choose **Voice off** to enable your microphone. Both partners must opt in. Voice is available at all multiplayer tables. It uses peer-to-peer WebRTC with STUN. Restrictive networks may block calls without a TURN relay. Use HTTPS or localhost for microphone access. Going into the background switches the microphone off.
 
-Use **Bidder Club** to customize a portrait, mask and skin, select a solo mode, change venues, and see XP, levels, ranks and stats. Room creators select a shared mode and venue in the creation form. The four venues are Vault, Casino, Bunker and Docks. Guest progress stays on the current device. Completed lots award 10 XP, profitable purchases add 25, finishing gives 25 and an outright victory gives 100 instead of 25. Each 200 XP grants a level. Ranks advance every three levels.
+Select **Play** to choose a mode and venue, then **Play solo** or **Host room**. The two-person icon marks modes that require friends. Use **Bidder Club** to customize a portrait, mask and skin and see XP, levels, ranks and stats. Room creators select a shared mode and venue in the creation form. The nine venues are Vault, Casino, Bunker, Docks, Yacht, Prison, Kyoto, Orbit and Manor. Guest progress stays on the current device. Completed lots award 10 XP, profitable purchases add 25, finishing gives 25 and an outright victory gives 100 instead of 25. Each 200 XP grants a level. Ranks advance every three levels.
 
 ## Online accounts and leaderboard
 
@@ -46,13 +57,13 @@ Browser invite alerts require opt-in, service worker support and Web Push. The p
 
 ## Read the table
 
-The first solo play includes a guided table tour. Replay from **How to play → Guided table tour**. Silas uses available English speech voices. The live auctioneer, volume and reduced motion controls are in Settings. Muting the game silences narration. Guest solo menus pause the round. A multiplayer timer keeps running.
+The first solo play includes a guided table tour. Replay from **How to play → Guided table tour**. Silas uses the selected language when a compatible speech voice is installed. The live auctioneer, volume and reduced motion controls are in Settings. Muting the game silences narration. Guest solo menus pause the round. A multiplayer timer keeps running.
 
 Inspect with a single flashlight, X-ray or stethoscope before or during bidding. A player gets one private clue. Use **Bluff** to send quick lines or reactions. The Common, Rare, Epic, Legendary and Mythic tiers add 0%, 10%, 20%, 30% or 40% to positive item values. A raise extends bidding by up to 1.2 seconds. In a room, inspection lasts at most 25 seconds and results last 14 seconds. The table can advance as soon as everyone is ready.
 
-A buyer receives the item's value and pays the bid. A negative value costs extra. A sold bomb ends Classic or Duo immediately. At zero or below you go bankrupt, except for a round-three rescue loan of $500 with $850 due at settlement. After a reveal, **Black market** lets you buy a false tip, spyglass, forced pass or loss insurance for the next lot. If funds are insufficient, the full trick price plus 50% goes on your tab. Insurance halves non-bomb losses. Unpaid debt triggers the Debt Collector ending. In five-round modes other than Storage Wars, lot five is a golden double-or-nothing crate. Each seat must bid at least half its own wallet. Gross return is either twice the bid or zero.
+A buyer receives the item's value and pays the bid. A negative value costs extra. A sold bomb ends Classic or Duo immediately. At zero or below you go bankrupt, except for a round-three rescue loan of $500 with $850 due at settlement. After a reveal, **Black market** lets you buy a false tip, spyglass, forced pass or loss insurance for the next lot. If funds are insufficient, the full trick price plus 50% goes on your tab. Insurance halves non-bomb losses. Unpaid debt triggers the Debt Collector ending. Classic, Night Shift, Team Battle, Traitor, Millionaire, Boss Auction, Impostor and Mystery Duo finish with a golden double-or-nothing crate. Each seat must bid at least half its own wallet. Gross return is either twice the bid or zero.
 
-Replays are generated locally in supported WebGL and MediaRecorder browsers. Watch and save vertical clips from the reveal or Bidder Club. The current session retains the latest and up to three high-impact earlier clips. Clips contain game effects only. Player microphones, voice chat and speech synthesis are excluded. Save clips before reloading.
+Replays are generated locally in supported WebGL and MediaRecorder browsers. Watch and save vertical clips from the reveal or Bidder Club. The current session keeps up to five clips. Stay in the foreground for about 20 seconds after the final scores to create a silent 15-second vertical recap. It replays the best available openings if fewer than three were recorded. Individual clips include game effects. Player microphones, voice chat and speech synthesis are excluded. Save clips before reloading.
 
 ## Development
 

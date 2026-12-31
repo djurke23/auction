@@ -32,7 +32,25 @@ export type Offer = {
   incoming: number
   expires: number
 }
-export type Vault = { owned: number[]; stamps: string[]; spin: number; sector: number }
+export const slots = ['Gavel', 'Gloves', 'Chair', 'Pet', 'Banner', 'Entrance']
+export const pieces = slots.flatMap((slot, i) =>
+  ['Solar', 'Arctic', 'Ruby'].map((edition, j) => ({
+    id: i * 3 + j + 1,
+    slot: i,
+    label: edition + ' ' + slot,
+    color: ['#ffb91c', '#40ecff', '#ef4e76'][j],
+  })),
+)
+export type League = { rows: { name: string; games: number; wins: number; points: number }[]; tasks: Task[] }
+export type Vault = {
+  collection?: number[]
+  gear?: number[]
+  claims?: string[]
+  owned: number[]
+  stamps: string[]
+  spin: number
+  sector: number
+}
 export type Wallet = Stats & {
   materials: number
   coins: number
@@ -47,7 +65,7 @@ export type Wallet = Stats & {
   cups: number
   vault: Vault
 }
-export type Reward = { label: string; coins: number; style?: number; sector?: number }
+export type Reward = { gear?: number; label: string; coins: number; style?: number; sector?: number }
 export type Task = { label: string; have: number; goal: number; coins: number; style?: number; key: string }
 export function goals(w: Wallet) {
   const daily: Task[] = [

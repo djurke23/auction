@@ -1,7 +1,7 @@
 import type { Venue as Place } from './rules'
 
 export function Venue({ place }: { place: Place }) {
-  if (place === 'Vault') return null
+  if (!['Casino', 'Bunker', 'Docks'].includes(place)) return null
   const dock = place === 'Docks',
     casino = place === 'Casino'
   const lights = casino ? '#ff447f' : dock ? '#61d2ff' : '#ffc857'

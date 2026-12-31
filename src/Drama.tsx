@@ -1,3 +1,5 @@
+import { language } from './lang/text'
+import { honours } from './party'
 import { useEffect, useRef, useState, type Dispatch } from 'react'
 import { Store, X, ShieldCheck, LockKeyhole, Eye, AlertTriangle } from 'lucide-react'
 import { money, result, type Action, type State } from './game'
@@ -9,8 +11,13 @@ import { Look } from './Profile'
 
 const label = (s: State, i: number) => (s.online?.names ?? names)[i]
 type Props = { s: State; send: Dispatch<Action> }
-export function Market({ s, send }: Props) {
-  const [target, choose] = useState([1, 2, 3].find((i) => !team(s, 0, i)) ?? 1)
+export function Market({ s, send, ranked }: Props & { ranked: boolean }) {
+  const [target, choose] = useState(
+    s.cash
+      .map((_, i) => i)
+      .slice(1)
+      .find((i) => !team(s, 0, i)) ?? 1,
+  )
   const ref = useRef<HTMLDialogElement>(null)
   const { over } = result(s)
   const order = s.orders[0]
@@ -21,7 +28,7 @@ export function Market({ s, send }: Props) {
           Borrow $500 · repay $850
         </button>
       )}
-      {!sudden(s) && !over && !s.online?.ready[0] && (
+      {!ranked && !sudden(s) && !over && !s.online?.ready[0] && (
         <button onClick={() => ref.current?.showModal()}>
           <Store size={16} />
           {order ? tricks[order.kind].name : 'Black market'}
@@ -41,7 +48,9 @@ export function Market({ s, send }: Props) {
           <label>
             Target{' '}
             <select value={target} onChange={(e) => choose(+e.target.value)}>
-              {[1, 2, 3]
+              {s.cash
+                .map((_, i) => i)
+                .slice(1)
                 .filter((i) => !team(s, 0, i))
                 .map((i) => (
                   <option value={i} key={i}>
@@ -88,7 +97,9 @@ export function TableFX({ s }: { s: State }) {
   return (
     <>
       <div className="lot-tier" style={{ color: hues[s.tier] }}>
-        {golden(s) ? (
+        {s.mode === 'Jackpot' ? (
+          'Jackpot ' + money(s.pot ?? 0)
+        ) : golden(s) ? (
           <>
             <LockKeyhole size={14} />
             Double or nothing
@@ -170,13 +181,38 @@ export function useDrama(s: State, enabled: boolean) {
                 ? 'Break even.'
                 : 'A steal for ' + label(s, s.leader) + '!'
     }
+    if (language === 'sr' && line) {
+      const name = s.leader === null ? '' : label(s, s.leader)
+      if (s.phase === 'BIDDING') line = name + ' nudi ' + s.price + ' dolara!'
+      else {
+        const { net, boom } = result(s)
+        line =
+          s.leader === null
+            ? 'Nema ponuda.'
+            : boom
+              ? 'Bum! Kraj igre.'
+              : name + (net < 0 ? ' gubi ' : ' dobija ') + Math.abs(net) + ' dolara!'
+      }
+    }
+    if (s.phase === 'GAME_OVER') {
+      const award = honours(s.awards ?? [])[0]
+      if (award)
+        line =
+          award.title +
+          (language === 'sr' ? ' je ' : ' goes to ') +
+          award.winners.map((i) => label(s, i)).join(', ')
+    }
     if (!line) return
     const phrase = new SpeechSynthesisUtterance(line)
     const voice = window.speechSynthesis
       .getVoices()
-      .find((v) => v.lang.startsWith('en') && /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name))
+      .find(
+        (v) =>
+          v.lang.startsWith(language) &&
+          (language === 'sr' || /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name)),
+      )
     if (voice) phrase.voice = voice
-    phrase.lang = voice?.lang ?? 'en-US'
+    phrase.lang = voice?.lang ?? (language === 'sr' ? 'sr-RS' : 'en-US')
     phrase.pitch = 0.9
     phrase.rate = 1.1
     phrase.volume = audio.volume

@@ -23,6 +23,7 @@ import { money, tools } from './game'
 import { audio } from './audio'
 
 export type Panel =
+  | 'Choose a mode'
   | 'Arena'
   | 'Reward vault'
   | 'Account'
@@ -98,7 +99,6 @@ function Title() {
 }
 
 export function Menu({
-  mode,
   account,
   alerts,
   blocked,
@@ -108,7 +108,6 @@ export function Menu({
   toggle,
 }: {
   account: ReturnType<typeof useAccount>
-  mode: string
   alerts: number
   blocked: boolean
   play: () => void
@@ -171,7 +170,7 @@ export function Menu({
             <ChevronsRight />
           </button>
           <button className="option friends" disabled={blocked} onClick={() => show('Multiplayer')}>
-            <Users /> Multiplayer <span>2–4</span>
+            <Users /> Multiplayer <span>2–8</span>
             <ChevronRight />
           </button>
           {import.meta.env.VITE_TABLE_API && (
@@ -190,11 +189,9 @@ export function Menu({
             <Award />
             Bidder Club{' '}
             <small>
-              {mode !== 'Classic'
-                ? mode
-                : account.profile
-                  ? account.profile.coins + ' coins · ' + account.profile.xp + ' XP'
-                  : 'Modes · Skins · XP'}
+              {account.profile
+                ? account.profile.coins + ' coins · ' + account.profile.xp + ' XP'
+                : 'Avatar · Skins · XP'}
             </small>
           </button>
           <div className="lobby-pair guide-row">

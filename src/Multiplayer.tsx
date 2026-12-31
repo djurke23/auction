@@ -1,3 +1,5 @@
+import { PartyLobby, HouseRules } from './PartyPanel'
+import { capacity, standard } from './rules'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   Check,
@@ -235,7 +237,9 @@ export function Multiplayer({
   invite,
   close,
   portrait,
+  initialSetup,
 }: {
+  initialSetup?: ReturnType<typeof readSetup>
   social: ReturnType<typeof useSocial>
   room: ReturnType<typeof useRoom>
   invite: string
@@ -245,7 +249,7 @@ export function Multiplayer({
   const notifyFriends = useRef(false)
   const [broadcast, toggle] = useState(false)
   const [watch, access] = useState<Watch>()
-  const [config, configure] = useState(readSetup)
+  const [config, configure] = useState(() => initialSetup ?? readSetup())
   const [name, setName] = useState(savedName)
   const [code, setCode] = useState(invite)
   const [joining, setJoining] = useState(!!invite)
@@ -281,9 +285,15 @@ export function Multiplayer({
             if (!room.handle) localStorage.setItem('auction.nickname', name.trim())
           } catch {}
           notifyFriends.current = !joining && broadcast
-          room.connect(name.trim(), joining ? code : undefined, config, false, {
-            watch: joining ? undefined : watch,
-          })
+          room.connect(
+            name.trim(),
+            joining ? code : undefined,
+            { ...config, house: config.house ?? standard },
+            false,
+            {
+              watch: joining ? undefined : watch,
+            },
+          )
         }}
       >
         <div className="switcher">
@@ -342,11 +352,11 @@ export function Multiplayer({
             <ModePicker
               config={config}
               change={(next) => {
-                configure(next)
+                configure({ ...config, ...next })
                 if (next.mode !== 'Classic' && watch === 'stream') access('watch')
               }}
-              multi
             />
+            <HouseRules config={config} change={configure} />
             {import.meta.env.VITE_TABLE_API && (
               <>
                 <div className="audience">
@@ -387,7 +397,9 @@ export function Multiplayer({
                   ? 'Invite one partner. You share $1,000 against two AI rivals.'
                   : config.mode === 'Boss Auction'
                     ? 'Two friends can join your team against the Baron.'
-                    : 'Invite up to 3 friends. AI bidders take the empty seats.'}
+                    : 'Invite up to ' +
+                      (capacity(config.mode) - 1) +
+                      ' friends. AI fills empty seats up to four.'}
               </span>
             </div>
           </>
@@ -437,6 +449,7 @@ export function Multiplayer({
           <CopyButton title="Invite link" value={url} />
         </div>
       </div>
+      <PartyLobby lobby={lobby} url={url} post={room.post} />
       {lobby.watch && <CopyButton title="Watch link" value={location.origin + '/?watch=' + lobby.code} />}
       {room.handle && (
         <details>
@@ -448,43 +461,46 @@ export function Multiplayer({
         <Users size={17} />
         Bidders{' '}
         <span>
-          {count} / {lobby.config?.mode === 'Mystery Duo' ? 2 : lobby.config?.mode === 'Boss Auction' ? 3 : 4}
+          {count} / {capacity(lobby.config?.mode)}
         </span>
       </div>
-      {(lobby.config?.mode === 'Mystery Duo'
-        ? [0, 1]
-        : lobby.config?.mode === 'Boss Auction'
-          ? [0, 1, 2]
-          : [0, 1, 2, 3]
-      ).map((i) => {
-        const m = lobby.members.find((m) => m.seat === i)
-        return (
-          <div className={'waiting-seat ' + (!m ? 'vacant' : '')} key={m?.name ?? i} style={portrait(i)}>
-            {m ? <Look value={m.look ?? i} /> : <UserRound size={18} />}
-            <b>
-              {(lobby.config?.mode === 'Team Battle' ? (i < 2 ? 'A · ' : 'B · ') : '') +
-                (m ? m.name : 'Open seat')}
-            </b>
-            {m?.seat === lobby.me && <small>You</small>}
-            {m && (
-              <span>
-                {m.seat === lobby.host ? (
-                  <>
-                    <Crown /> Host
-                  </>
-                ) : m.ready ? (
-                  <>
-                    <Check />
-                    Ready
-                  </>
-                ) : (
-                  'Waiting'
-                )}
-              </span>
-            )}
-          </div>
-        )
-      })}
+      <div className="party-seats">
+        {Array.from({ length: capacity(lobby.config?.mode) }, (_, i) => i).map((i) => {
+          const m = lobby.members.find((m) => m.seat === i)
+          return (
+            <div
+              data-banner={m?.gear?.[4]}
+              data-entrance={m?.gear?.[5]}
+              className={'waiting-seat ' + (!m ? 'vacant' : '')}
+              key={m?.name ?? i}
+              style={portrait(i)}
+            >
+              {m ? <Look value={m.look ?? i} /> : <UserRound size={18} />}
+              <b>
+                {(lobby.config?.mode === 'Team Battle' ? (i < 2 ? 'A · ' : 'B · ') : '') +
+                  (m ? m.name : 'Open seat')}
+              </b>
+              {m?.seat === lobby.me && <small>You</small>}
+              {m && (
+                <span>
+                  {m.seat === lobby.host ? (
+                    <>
+                      <Crown /> Host
+                    </>
+                  ) : m.ready ? (
+                    <>
+                      <Check />
+                      Ready
+                    </>
+                  ) : (
+                    'Waiting'
+                  )}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
       <div className="lobby-status" role="status">
         {host
           ? count === 1

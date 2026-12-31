@@ -9,6 +9,13 @@ import { mark, shadow, ticket, wood } from './materials'
 export interface Pose {
   index: number
   gallery?: boolean
+  garage?: number[]
+  players?: number[]
+  gear?: number[][]
+  leader?: number | null
+  allIn?: boolean
+  boom?: boolean
+  winner?: number
   storage?: boolean
   cargo?: number[]
   venue?: string
@@ -270,6 +277,53 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
   const animateHall =
     gallery && !current().collection ? undefined : hall(scene, turn, batch, current(), rail, steel)
   const extras: T.Group[] = []
+  const preview: T.Group[] = []
+  // Small fixed steps keep collisions stable even when mobile render frames are dropped.
+  const bodies: { v: T.Vector3; pos: T.Vector3 }[] = []
+  let simulated = 0
+  function collide(nodes: T.Group[], t: number) {
+    if (!bodies.length) {
+      simulated = 0
+      nodes.forEach((_, i) =>
+        bodies.push({
+          pos: new T.Vector3(((i % 3) - 1) * 0.25, 1.45, 0.2),
+          v: new T.Vector3(((i % 3) - 1) * 2.9, 5.4 - i * 0.37, Math.sin(i * 2) * 1.1),
+        }),
+      )
+    }
+    const step = 1 / 90,
+      radius = nodes.length === 6 ? 0.45 : 0.58
+    while (simulated < t) {
+      simulated += step
+      bodies.forEach(({ pos, v }, i) => {
+        if (simulated < 0.095 + 0.055 * i) return
+        v.y -= 14 * step
+        pos.addScaledVector(v, step)
+        if (pos.y < 0.8 && v.y < 0) {
+          pos.y = 0.8
+          v.y *= -0.54
+        }
+        if (Math.abs(pos.x) > 1.68 && pos.x * v.x > 0) v.x *= -0.72
+        for (let j = 0; j < i; j++) {
+          const b = bodies[j],
+            axis = pos.clone().sub(b.pos)
+          const distance = axis.length()
+          if (distance >= 2 * radius) continue
+          axis.normalize()
+          const impact = Math.min(0, v.clone().sub(b.v).dot(axis)) * 0.79
+          v.addScaledVector(axis, -impact)
+          b.v.addScaledVector(axis, impact)
+          pos.addScaledVector(axis, radius - distance / 2)
+          b.pos.addScaledVector(axis, distance / 2 - radius)
+        }
+      })
+    }
+    nodes.forEach((o, i) =>
+      o.position.lerpVectors(bodies[i].pos, o.position, ease(Math.max(0, t - 0.8) / 0.65)),
+    )
+  }
+  let pan = 0,
+    focus = 0
   const key = new T.DirectionalLight(0xffecd2, 2.38)
   key.position.set(-3, 6, 4)
   const rim = new T.DirectionalLight(0xffc670, 3.7)
@@ -293,7 +347,13 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       h = canvas.clientHeight
     if (!w || !h) return
     renderer.setPixelRatio(
-      fastMode ? Math.min(1.35, 540 / h) : Math.min(2, Math.max(1.5, devicePixelRatio), 1280 / h),
+      fastMode
+        ? Math.min(1.35, 540 / h)
+        : Math.min(
+            (current().players?.length ?? 0) > 4 ? 1.45 : 2,
+            Math.max(1.35, devicePixelRatio),
+            1050 / h,
+          ),
     )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -384,8 +444,28 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       return
     }
     time += dt
+    if (p.garage && !preview.length) {
+      p.garage.forEach((id, i) => {
+        const obj = createModel(items[id].name)
+        obj.scale.setScalar(0.72)
+        obj.position.set(((i % 3) - 1) * 0.91, i < 3 ? 0.56 : 1.49, 0.12)
+        obj.rotation.y = (i - 2) * 0.15
+        turn.add(obj)
+        preview.push(obj)
+      })
+      desired = yaw = 0
+    } else if (!p.garage && preview.length) {
+      preview.splice(0).forEach(disposeModel)
+      desired = -0.4
+    }
+    if (p.garage) desired = T.MathUtils.clamp(desired, -0.85, 0.85)
+    const focusTarget =
+      p.allIn && p.leader != null ? (p.leader / Math.max(1, (p.players?.length ?? 4) - 1) - 0.5) * 2 : 0
+    focus = T.MathUtils.damp(focus, focusTarget, 4, dt)
+    pan = T.MathUtils.damp(pan, p.garage ? 1 : 0, 7, dt)
     const loadModel = p.index >= 0 && (p.opening || p.opened)
     if (model && (!loadModel || model.name !== items[p.index].name)) {
+      bodies.length = 0
       extras.splice(0).forEach(disposeModel)
       disposeModel(model)
       model = undefined
@@ -422,7 +502,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     bidAge += dt
     entry = p.reduced ? 1 : Math.min(1, entry + dt * 1.55)
     if (p.opening) wind += dt
-    if (p.opened) flight = p.reduced ? 2 : flight + dt
+    if (p.opened) flight = p.reduced ? 3 : flight + dt * (p.boom && flight < 0.72 ? 0.43 : 1)
     if (p.opening || p.scanning) {
       desired = -0.31 + Math.round((desired + 0.31) / (2 * pi)) * 2 * pi
       hover = 0
@@ -439,6 +519,9 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     rim.color.set(rarity)
     const moving =
       dragging ||
+      !!p.garage ||
+      pan > 0.01 ||
+      Math.abs(focusTarget - focus) > 0.01 ||
       Math.abs(tilt - tiltGoal) > 0.002 ||
       Math.abs(desired + hover - yaw) > 0.002 ||
       entry < 1 ||
@@ -477,7 +560,11 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     const amount = ease(flight * 1.7)
     const zoom =
       baseZoom() *
-      (1 + 0.205 * tension * tension + 0.055 * motion * Number(!gallery && p.opened) * Math.exp(-flight * 7))
+      (1 +
+        0.26 * pan +
+        0.075 * Math.abs(focus) * motion +
+        0.205 * tension * tension +
+        0.055 * motion * Number(!gallery && p.opened) * Math.exp(-flight * 7))
     if (Math.abs(zoom - camera.zoom) > 0.0001) {
       camera.zoom = zoom
       camera.updateProjectionMatrix()
@@ -486,8 +573,8 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       const orbit =
         motion *
         (0.36 * Math.sin(time * 0.48) + 0.92 * tension + 0.92 * Math.exp(-flight * 6) * Number(p.opened))
-      camera.position.set(orbit, 4.45 - tension * 0.92, 12.2)
-      camera.lookAt(0, 0.89 + 0.12 * tension, 0)
+      camera.position.set(orbit + focus * motion * 2.2, 4.45 - tension * 0.92 - pan * 2.85, 12.2)
+      camera.lookAt(focus * motion * 0.75, 0.89 + 0.12 * tension + 0.2 * pan, 0)
       animateHall(p, time, tension, flight, kick, camera.aspect)
     }
     body.visible = !p.storage
@@ -503,20 +590,26 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       const altitude = 1.11 + 1.22 * lift - 0.235 * (1 - Math.cos(settle * 9) * Math.exp(-settle * 6)) + bob
       const spinIn = ease(t / 0.94)
       const launch = gallery ? ease(flight * 3.2) : ease(t / 0.64)
-      const modelScale = p.storage || p.collection ? 1.41 : gallery ? 3.32 : 1.69
+      const modelScale = extras.length === 5 ? 0.91 : p.storage || p.collection ? 1.41 : gallery ? 3.32 : 1.69
       const jump = gallery ? 0 : Math.sin(pi * rise)
       if (!dragging && flight > (gallery ? 0.35 : 1.15)) spin += dt * motion * (gallery ? 0.55 : 0.79)
       model.visible = launch > 0
       model.scale.setScalar(modelScale * launch)
       model.position.set(0, gallery ? 0.92 + bob : altitude, gallery ? 0 : jump * 0.49)
+      if (extras.length === 5) model.position.set(-1.28 * launch, altitude, 0.04)
       if (p.collection) model.position.y = 1.63 + bob
       extras.forEach((other, i) => {
         const reveal = ease(Math.max(0, flight - 0.12 * (i + 1)) * 1.9)
         other.visible = reveal > 0
         other.position.set((i % 2 ? 1 : -1) * 1.54 * reveal, 1.34 + bob + 0.46 * Math.sin(reveal * pi), 0.24)
-        other.scale.setScalar(reveal * 1.12)
+        if (extras.length === 5) {
+          const j = i + 1
+          other.position.set(((j % 3) - 1) * 1.28 * reveal, j < 3 ? altitude : 0.95 + bob, 0.12)
+        }
+        other.scale.setScalar(reveal * (extras.length === 5 ? 0.91 : 1.12))
         other.rotation.set(tilt, yaw + spin + reveal * pi * 2, 0, 'YXZ')
       })
+      if (!gallery && extras.length && flight < 1.45 && !p.reduced) collide([model, ...extras], flight)
       const rotation = gallery ? -0.64 * (1 - launch) : -2 * pi * (1 - spinIn)
       model.rotation.set(tilt - 0.1 + 0.36 * jump, yaw + rotation + spin, 0.29 * jump, 'YXZ')
     }

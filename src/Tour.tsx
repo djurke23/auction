@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Crosshair } from 'lucide-react'
 
+import { descriptions, type Mode } from './rules'
 import { Auctioneer } from './Auctioneer'
 const steps = [
   {
@@ -45,18 +46,28 @@ export function previewBid(step: number) {
   return !!steps[step]?.demo
 }
 export function Tour({
+  mode,
   step,
   volume,
   move,
   finish,
 }: {
+  mode: Mode
   step: number
   volume: number
   move: (step: number) => void
   finish: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const current = steps[step]
+  const current = { ...steps[step] }
+  if (step === 0 && mode !== 'Classic') current.text = 'I’m Silas, your auctioneer. ' + descriptions[mode]
+  if (step === 4 && mode === 'Millionaire')
+    current.text =
+      'Open for $10,000 or raise the bid. All in risks your full balance. Pass sits out this crate.'
+  if (step === 4 && mode === 'Sudden Death')
+    current.text = 'Bid or pass. If everyone passes, a rotating seat has to buy for $100.'
+  if (step === 6)
+    current.text = 'Use one inspection tool before bidding closes. When you’re ready, start the auction.'
   const last = step === steps.length - 1
   useLayoutEffect(() => {
     const dialog = ref.current!

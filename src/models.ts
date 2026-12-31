@@ -1,3 +1,4 @@
+import { variants } from './catalog'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -585,8 +586,133 @@ export function createModel(name: string) {
         [0.225, -0.383, -0.323],
       )
       break
-    default:
-      throw new Error('No 3D model for ' + name)
+    default: {
+      const variant = variants.get(name)
+      if (!variant) throw new Error('No 3D model for ' + name)
+      const { family, paint: c, edition: e } = variant
+      const trim = e >= 4 ? gold : e === 0 ? brass : steel
+      const bevel = 0.04 + e * 0.008
+      const lens = (x: number, y: number, z: number, r: number) => {
+        drum(black, x, y, z, r, 0.24).rotation.x = pi / 2
+        ring(trim, x, y, z + 0.13, r, 0.027, false)
+        ball(blue, x, y, z + 0.135, r * 0.77, r * 0.77, 0.074)
+        ball(cyan, x - 0.04, y + 0.055, z + 0.203, r * 0.21)
+      }
+      switch (family) {
+        case 0:
+          box(c, 0, 0, 0, 1.72, 1.1, 0.6, bevel)
+          for (let j = 0; j < 9; j++) box(black, -0.39, 0.36 - j * 0.09, 0.31, 0.7, 0.051, 0.07)
+          for (let j = 0; j < 2; j++) lens(0.25 + j * 0.32, -0.21, 0.31, 0.115)
+          box(black, 0.42, 0.23, 0.31, 0.61, 0.27, 0.04)
+          box(cyan, 0.42, 0.23, 0.34, 0.5, 0.039, 0.03)
+          rod(trim, [-0.64, 0.54, 0], [-0.94, 1.33, 0.03], 0.025)
+          break
+        case 1:
+          box(c, 0, 0, 0, 1.8, 1.02, 0.62, bevel)
+          box(trim, 0, 0.54, 0, 0.65, 0.32, 0.46)
+          box(black, 0, 0.6, 0.245, 0.4, 0.14, 0.05)
+          drum(black, -0.6, 0.55, 0, 0.13, 0.11)
+          box(white, 0.62, 0.24, 0.322, 0.32, 0.19, 0.08)
+          drum(trim, 0, -0.04, 0.43, 0.47, 0.29).rotation.x = pi / 2
+          lens(0, -0.04, 0.66, 0.39)
+          break
+        case 2:
+          box(c, 0, 0, 0, 1.86, 1.22, 0.54, 0.095)
+          box(black, 0, 0.1, 0, 1.87, 0.055, 0.55)
+          for (const d of [-1, 1]) {
+            box(trim, d * 0.52, 0, 0, 0.135, 1.25, 0.56)
+            box(brass, d * 0.52, 0.1, 0.29, 0.23, 0.23, 0.08)
+            box(black, d * 0.28, 0.74, 0, 0.09, 0.33, 0.14)
+          }
+          box(trim, 0, 0.88, 0, 0.64, 0.09, 0.14)
+          break
+        case 3:
+          drum(c, 0, -0.62, 0, 0.42, 0.3, 0.57)
+          drum(c, 0, 0.52, 0, 0.24, 0.35, 0.56)
+          ball(0xffab31, 0, -0.06, 0, 0.29, 0.5, 0.29)
+          for (const d of [-1, 1]) rod(trim, [d * 0.4, -0.5, 0], [d * 0.4, 0.39, 0], 0.05)
+          ring(trim, 0, 0.75, 0, 0.27, 0.04, false)
+          break
+        case 4:
+          drum(black, 0, 0, 0, 1, 0.25).rotation.x = pi / 2
+          for (let j = 0; j < 6; j++) ring(0x353245, 0, 0, 0.127, 0.54 + j * 0.08, 0.01, false)
+          drum(c, 0, 0, 0.14, 0.45, 0.05).rotation.x = pi / 2
+          ring(trim, 0, 0, 0.18, 0.13, 0.04, false)
+          box(white, 0, 0.25, 0.173, 0.43, 0.046, 0.018)
+          break
+        case 5:
+          ball(c, 0, -0.24, 0, 0.7)
+          drum(c, 0, 0.43, 0, 0.2, 0.8, 0.28)
+          drum(trim, 0, 0.76, 0, 0.29, 0.16)
+          drum(brass, 0, 0.95, 0, 0.17, 0.24)
+          ring(trim, 0, -0.3, 0, 0.7, 0.024)
+          gem(white, 0, -0.22, 0.7, 0.15, 0.22)
+          break
+        case 6:
+          drum(c, 0, 0.02, 0, 0.34, 1.25)
+          drum(trim, 0, 0.9, 0, 0.01, 0.56, 0.34)
+          lens(0, 0.25, 0.32, 0.16)
+          for (const d of [-1, 1]) box(trim, d * 0.44, -0.48, 0, 0.24, 0.66, 0.18).rotation.z = d * 0.46
+          drum(black, 0, -0.72, 0, 0.2, 0.25, 0.28)
+          break
+        case 7:
+          ball(c, 0, 0, 0, 0.77, 0.95, 0.21)
+          ring(trim, 0, 0, 0.1, 0.69, 0.061, false).scale.y = 1.23
+          box(trim, 0, 0, 0.2, 0.11, 1.62, 0.07)
+          box(trim, 0, 0.24, 0.2, 1.27, 0.11, 0.07)
+          gem(red, 0, 0.22, 0.27, 0.18)
+          break
+        case 8:
+          rod(c, [-0.75, 0.18, 0], [0.84, 0.73, 0], 0.15, 0.35)
+          rod(trim, [0.7, 0.68, 0], [0.83, 0.73, 0], 0.37)
+          rod(black, [0.83, 0.73, 0], [0.88, 0.75, 0], 0.31)
+          for (const x of [-0.6, 0, 0.6]) rod(trim, [0, 0.4, 0], [x, -0.91, x === 0 ? -0.45 : 0.3], 0.044)
+          break
+        case 9:
+          box(c, 0, 0, 0, 1.44, 1.42, 1.13, bevel)
+          box(trim, 0, 0, 0.58, 1.2, 1.2, 0.06)
+          box(black, 0, 0, 0.64, 1.08, 1.08, 0.07)
+          ring(trim, 0, 0, 0.85, 0.34, 0.045, false)
+          for (let j = 0; j < 3; j++) box(trim, 0, 0, 0.82, 0.71, 0.04, 0.07).rotation.z = (j * pi) / 3
+          ball(c, 0, 0, 0.86, 0.12)
+          break
+        case 10:
+          drum(c, 0, 0, 0, 0.33, 1.42, 0.51)
+          drum(trim, 0, -0.73, 0, 0.6, 0.21)
+          drum(c, 0, 0.62, 0, 0.55, 0.25)
+          for (let j = 0; j < 6; j++)
+            box(c, 0.4 * Math.cos((j * pi) / 3), 0.84, 0.4 * Math.sin((j * pi) / 3), 0.24, 0.28, 0.24)
+          ring(trim, 0, 0.39, 0, 0.4, 0.052)
+          break
+        case 11:
+          drum(c, 0, -0.56, 0, 0.52, 0.62, 0.33)
+          ring(trim, 0, -0.25, 0, 0.49, 0.064)
+          ball(green, 0, 0.31, 0, 0.23, 0.77, 0.22)
+          for (const d of [-1, 1]) {
+            const y = d * 0.12 + 0.21
+            tube(green, 0.1, [0, y, 0], [d * 0.44, y + 0.04, 0], [d * 0.48, y + 0.43, 0])
+            ball(red, d * 0.48, y + 0.45, 0, 0.1)
+          }
+          break
+        case 12:
+          for (const d of [-1, 1]) {
+            drum(c, 0, d * 0.8, 0, 0.57, 0.14)
+            drum(0xf5b241, 0, d * 0.35, 0, d > 0 ? 0.34 : 0.024, 0.65, d > 0 ? 0.024 : 0.34)
+            rod(trim, [d * 0.45, -0.79, 0], [d * 0.45, 0.79, 0], 0.04)
+          }
+          break
+        case 13:
+          ball(c, 0, -0.54, 0, 0.57, 0.53, 0.17)
+          ball(c, 0, -0.064, 0, 0.43, 0.39, 0.18)
+          drum(black, 0, -0.28, 0.175, 0.17, 0.04).rotation.x = pi / 2
+          box(brass, 0, 0.59, 0, 0.19, 1.38, 0.15)
+          box(c, 0, 1.31, 0, 0.26, 0.29, 0.19)
+          for (const d of [-1, 0, 1]) box(steel, 0.041 * d, 0.22, 0.21, 0.013, 1.94, 0.012)
+      }
+      if (e >= 4)
+        for (let j = 0; j < e - 1; j++)
+          gem(e === 5 ? gold : red, (j - (e - 2) / 2) * 0.08, 0.08, family === 9 ? 0.76 : 0.3, 0.035)
+    }
   }
   const group = new T.Group()
   group.name = name

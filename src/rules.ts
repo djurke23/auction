@@ -3,6 +3,14 @@ import type { Clue } from './bidders'
 import { items } from './items'
 export const modes = [
   'Classic',
+  'Storage Wars 2.0',
+  'Chaos Mode',
+  'Secret Roles',
+  'Hot Potato',
+  'Trust Issues',
+  'Fake or Real',
+  'Jackpot',
+  'King of the Table',
   'Storage Wars',
   'Russian Roulette',
   'Millionaire',
@@ -15,14 +23,40 @@ export const modes = [
   'Night Shift',
   'Traitor',
 ] as const
-export const venues = ['Vault', 'Casino', 'Bunker', 'Docks'] as const
+export const venues = [
+  'Vault',
+  'Casino',
+  'Bunker',
+  'Docks',
+  'Yacht',
+  'Prison',
+  'Kyoto',
+  'Orbit',
+  'Manor',
+] as const
 export const tiers = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic']
 export const hues = ['#c7b194', '#4bbcff', '#cd73ff', '#ffbc25', '#ff4987']
 export type Mode = (typeof modes)[number]
 export type Venue = (typeof venues)[number]
-export type Settings = { mode: Mode; venue: Venue; look: number }
+export type House = { rounds: number; cash: number; seconds: number; bombs: number; auto: boolean }
+export const standard: House = { rounds: 5, cash: 1000, seconds: 10, bombs: 8, auto: false }
+export const capacity = (mode?: Mode) =>
+  mode === 'Mystery Duo' ? 2 : mode === 'Boss Auction' ? 3 : mode === 'Team Battle' ? 4 : 8
+export function house(h?: House): House {
+  const valid = (n: unknown, options: number[], fallback: number) =>
+    typeof n === 'number' && options.includes(n) ? n : fallback
+  return {
+    rounds: valid(h?.rounds, [3, 5, 7, 10], 5),
+    cash: valid(h?.cash, [500, 1000, 2000, 5000], 1000),
+    seconds: valid(h?.seconds, [6, 10, 15, 20], 10),
+    bombs: valid(h?.bombs, [0, 8, 15, 25], 8),
+    auto: h?.auto === true,
+  }
+}
+export type Settings = { house?: House; mode: Mode; venue: Venue; look: number }
 export const defaults: Settings = { mode: 'Classic', venue: 'Vault', look: 0 }
 export const settings = (v?: Partial<Settings>): Settings => ({
+  ...(v?.house ? { house: house(v.house) } : {}),
   mode: v?.mode && modes.includes(v.mode) ? v.mode : 'Classic',
   venue: v?.venue && venues.includes(v.venue) ? v.venue : 'Vault',
   look: typeof v?.look === 'number' && Number.isInteger(v.look) && v.look >= 0 && v.look < 48 ? v.look : 0,
@@ -36,7 +70,34 @@ export const tricks = [
 export type Order = { kind: number; target: number }
 export const faces = ['😂', '😱', '🤑', '🤡', '🔥', '💀']
 export const sudden = (s: State) => s.mode === 'Sudden Death'
-export const descriptions: Partial<Record<Mode, string>> = {
+export const needsFriends = (mode?: string) =>
+  [
+    'Impostor',
+    'Mystery Duo',
+    'Traitor',
+    'Secret Roles',
+    'Hot Potato',
+    'Trust Issues',
+    'King of the Table',
+  ].includes(mode ?? '')
+export const descriptions: Record<Mode, string> = {
+  'Storage Wars 2.0': 'Drag to explore a garage for five seconds. One bid buys all six finds.',
+  'Chaos Mode': 'A new rule every lot. Play one dirty trick each round in a private room.',
+  'Secret Roles': 'Each round brings a private mission. Complete it for a $200 bonus at the reveal.',
+  'Hot Potato': 'Pass the live fuse before bidding closes. Whoever holds it loses $450.',
+  'Trust Issues': 'Pair up during inspection. Share $400 or steal from your partner. Two thieves both lose.',
+  'Fake or Real':
+    'Valuable finds might be replicas worth just $20. A plastic scent or hollow sound is suspicious.',
+  Jackpot: 'Every accepted bid adds 10% to the jackpot. Buy the final lot to win the pot.',
+  'King of the Table': 'Buy a lot to choose the rules of the next auction.',
+  Classic:
+    'Five rounds. Start with $1,000 and finish with the most cash. The golden finale pays double or nothing.',
+  'Sudden Death':
+    'Unlimited cash. Two losses or one bomb knock you out. If everyone passes, one bidder must buy.',
+  Traitor: 'One player sees the hidden item each round. Decide who to trust before you bid.',
+  'Night Shift': 'Every round brings a surprise. The clock, opening bid or crate rarity can change.',
+  'Mystery Duo':
+    'Two friends share $1,000 against two AI rivals. Compare your different clues over voice chat.',
   'Storage Wars':
     'Bid on the entire locker. One clue points to the front item. Keep all three finds and their combined value.',
   'Russian Roulette': 'Six lots. Exactly one live bomb. Pass at the right moment to survive.',
@@ -48,11 +109,24 @@ export const descriptions: Partial<Record<Mode, string>> = {
   Impostor: 'One secret impostor per round can plant a false clue on a rival before bidding.',
 }
 export const rounds = (s: State) =>
-  s.mode === 'Russian Roulette' ? 6 : s.mode === 'Endless Auction' || sudden(s) ? Infinity : 5
+  s.mode === 'Russian Roulette'
+    ? 6
+    : s.mode === 'Endless Auction' || sudden(s)
+      ? Infinity
+      : (s.house?.rounds ?? 5)
 export const scale = (s: State) => (s.mode === 'Millionaire' ? 100 : 1)
 export const raises = (s: State) => [50, 100, 250].map((n) => n * scale(s))
 export const golden = (s: State) =>
-  !['Storage Wars', 'Russian Roulette', 'Endless Auction', 'Sudden Death'].includes(s.mode) && s.round === 5
+  [
+    'Classic',
+    'Night Shift',
+    'Team Battle',
+    'Traitor',
+    'Millionaire',
+    'Boss Auction',
+    'Impostor',
+    'Mystery Duo',
+  ].includes(s.mode) && s.round === rounds(s)
 export const team = (s: State, i: number, j: number | null) =>
   j !== null &&
   (i === j || (!!s.teams && s.teams[i] === s.teams[j]) || (s.mode === 'Mystery Duo' && i < 2 && j < 2))
@@ -96,7 +170,7 @@ export function buy(s: State, i: number, order: Order): State {
     !tricks[kind] ||
     !Number.isInteger(target) ||
     target < 0 ||
-    target > 3 ||
+    target >= s.cash.length ||
     (kind !== 3 && team(s, i, target))
   )
     return s
@@ -110,6 +184,12 @@ export function buy(s: State, i: number, order: Order): State {
   }
 }
 export function newLot(s: State, prev?: State) {
+  if (s.mode === 'Chaos Mode' || s.mode === 'King of the Table') {
+    const k = s.mode === 'Chaos Mode' ? Math.floor(Math.random() * 4) : (prev?.edict ?? 0)
+    s.event = ['Rush · 6 seconds', 'High stakes · $200 floor', 'Mythic · +40%', 'No tools'][k]
+    if (k === 0) s.time = 6000
+    if (k === 2) s.tier = 4
+  }
   if (s.mode === 'Night Shift' && !golden(s)) {
     const i = Math.floor(Math.random() * 3)
     s.event = ['Rush · 6 seconds', 'Gold fever · Mythic', 'High stakes · $200 floor'][i]
@@ -134,13 +214,13 @@ export function newLot(s: State, prev?: State) {
     else if (items[s.index].explodes) s.index = items.findIndex((it) => !it.explodes)
     s.event = 'Six crates · One bomb'
   }
-  if (s.mode === 'Storage Wars') {
+  if (s.mode === 'Storage Wars' || s.mode === 'Storage Wars 2.0') {
     const stock = items.map((_, i) => i).filter((i) => !items[i].explodes)
     const pick = () => stock.splice(Math.floor(Math.random() * stock.length), 1)[0]
     if (items[s.index].explodes) s.index = pick()
     else stock.splice(stock.indexOf(s.index), 1)
-    s.cargo = [s.index, pick(), pick()]
-    s.event = 'Locker ' + String(s.round).padStart(2, '0') + ' · 3 finds'
+    s.cargo = [s.index, pick(), pick(), ...(s.mode === 'Storage Wars 2.0' ? [pick(), pick(), pick()] : [])]
+    s.event = 'Locker ' + String(s.round).padStart(2, '0') + ' · ' + s.cargo.length + ' finds'
   }
   if (golden(s)) {
     s.tier = 3
@@ -148,8 +228,9 @@ export function newLot(s: State, prev?: State) {
     const prize = items.findIndex((it) => it.name === (s.index % 2 ? 'Gold Bar' : 'Empty Air'))
     s.index = prize
   }
+  const changed = s.previous.at(-1) !== s.index
   s.previous[s.previous.length - 1] = s.index
-  if (golden(s) || s.mode === 'Russian Roulette' || s.cargo) {
+  if (changed || golden(s) || s.mode === 'Russian Roulette' || s.cargo) {
     const item = items[s.index]
     s.clues = s.clues.map((c): Clue =>
       c.kind === 'Audio'
@@ -159,6 +240,17 @@ export function newLot(s: State, prev?: State) {
           : { kind: 'Scent', value: item.smellOrVibeClue },
     )
   }
+  if (s.mode === 'Fake or Real' && items[s.index].actualValue > 100 && Math.random() < 0.45) {
+    s.replica = true
+    s.clues = s.clues.map((c) =>
+      c.kind === 'Scent'
+        ? { kind: 'Scent', value: 'Fresh plastic' }
+        : c.kind === 'Audio'
+          ? { kind: 'Audio', value: 'thump' }
+          : c,
+    )
+  }
+  s.limit = s.time
   s.passed = s.strikes.map((n) => n >= 2)
   prev?.orders.forEach((o, i) => {
     if (!o) return
@@ -182,11 +274,12 @@ export function newLot(s: State, prev?: State) {
 }
 export function score(s: State, i: number) {
   if (sudden(s)) return s.elimination[i] || Number.MAX_SAFE_INTEGER
-  if (s.leader !== null && items[s.index]?.explodes && team(s, i, s.leader)) return -Infinity
+  if (s.leader !== null && !s.saved && items[s.index]?.explodes && team(s, i, s.leader)) return -Infinity
   return s.cash[i] - s.debt[i]
 }
 export function standings(s: State) {
-  return [0, 1, 2, 3]
-    .filter((i) => ![0, 1, 2, 3].some((j) => j < i && team(s, i, j)))
+  const seats = s.cash.map((_, i) => i)
+  return seats
+    .filter((i) => !seats.some((j) => j < i && team(s, i, j)))
     .sort((a, b) => score(s, b) - score(s, a))
 }

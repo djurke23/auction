@@ -1,3 +1,4 @@
+import { rounds } from '../src/rules'
 import type { DB } from './database'
 import { Room } from './room'
 import { result } from '../src/game'
@@ -73,7 +74,13 @@ export async function watch(db: DB, owner: string, input: Record<string, unknown
     const g = room.game
     const names = room.view(0, Date.now())?.online?.names ?? room.members.map((m) => m.name)
     const viewers = data.votes ?? {}
-    const voting = data.watch === 'stream' && g && g.round < 5 && !g.opened && g.phase !== 'REVEAL'
+    const voting =
+      data.watch === 'stream' &&
+      g &&
+      g.mode === 'Classic' &&
+      g.round < rounds(g) &&
+      !g.opened &&
+      g.phase !== 'REVEAL'
     const me = owner
       ? await db.prepare('SELECT handle FROM bidders WHERE owner=?').bind(owner).first<{ handle: string }>()
       : null

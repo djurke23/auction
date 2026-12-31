@@ -1,7 +1,14 @@
-import type { Settings } from './rules'
+import type { Settings, Mode, Venue } from './rules'
 import type { State, Tool } from './game'
 
-export type Member = { seat: number; name: string; look?: number; ready: boolean }
+export type Member = {
+  vote?: { mode: Mode; venue: Venue }
+  gear?: number[]
+  seat: number
+  name: string
+  look?: number
+  ready: boolean
+}
 export type Lobby = {
   code: string
   host: number
@@ -27,11 +34,13 @@ export type Request =
       watch?: import('./arenaTypes').Watch
       pool?: string
     }
+  | { type: 'VOTE'; mode: Mode; venue: Venue }
   | { type: 'TOGGLE' | 'BEGIN' }
   | ({ round: number } & (
       | { type: 'PASS' | 'START' | 'NEXT' | 'NEXT_END' | 'RESTART' }
       | { type: 'BID'; amount: number }
       | { type: 'USE'; tool: Tool }
+      | { type: 'PARTY'; move: string; target: number }
       | { type: 'FAKE'; target: number }
       | { type: 'SAY'; phrase: number }
       | { type: 'BUY'; kind: number; target: number }

@@ -3,6 +3,7 @@ import { score, standings, team } from './rules'
 
 export type Stats = { xp: number; games: number; wins: number; best: number; won: number; gain: number }
 export type Bidder = Stats & {
+  banner?: number
   elo?: number
   style?: number
   coins?: number
