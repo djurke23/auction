@@ -29,6 +29,7 @@ export type Deal = { index: number; clues: Clue[]; chat: Message[]; order: numbe
 export type Online = {
   garage?: number[]
   previewMs?: number
+  six?: import('./season').SixView
   party?: import('./party').PartyView
   gear?: number[][]
   names: string[]
@@ -49,6 +50,10 @@ export type Online = {
 export type State = Deal & {
   house?: House
   limit?: number
+  stolen?: number[]
+  lucky?: boolean
+  recipient?: number
+  ended?: boolean
   pot?: number
   replica?: boolean
   saved?: boolean
@@ -137,6 +142,7 @@ export function initial(d: Deal, prev?: State, config: Settings = defaults): Sta
     {
       house,
       pot: prev?.mode === 'Jackpot' ? (prev.pot ?? 0) : 0,
+      stolen: prev?.stolen ?? list(0),
       awards: prev?.awards ?? Array.from({ length: size }, () => [0, 0, 0, 0, 0, 0]),
       mode: prev?.mode ?? config.mode,
       venue: prev?.venue ?? config.venue,
@@ -183,13 +189,14 @@ export function result(s: State) {
   const value = (i: number) =>
     Math.round(items[i].actualValue * (items[i].actualValue > 0 ? 1 + s.tier * 0.1 : 1) * scale(s))
   const jackpot = s.mode === 'Jackpot' && s.round === rounds(s) ? (s.pot ?? 0) : 0
-  const actualValue = s.replica
+  const normal = s.replica
     ? 20
     : golden(s)
       ? base.actualValue > 0
         ? s.price * 2
         : 0
       : (s.cargo ?? [s.index]).reduce((n, i) => n + value(i), 0) + jackpot
+  const actualValue = s.lucky ? normal * 7 : normal
   const item = {
     ...base,
     actualValue,
@@ -202,7 +209,7 @@ export function result(s: State) {
       ? { name: 'Locker ' + pad(s.round), revealReaction: s.cargo.map((i) => items[i].name).join(' · ') }
       : {}),
   }
-  const loss = sold ? actualValue - s.price : 0
+  const loss = sold ? (s.recipient === undefined ? actualValue : 0) - s.price : 0
   const covered =
     sold && s.insured.some((yes, i) => yes && team(s, i, s.leader)) && loss < 0 && !item.explodes
   const net = covered ? Math.ceil(loss / 2) : loss
@@ -225,11 +232,14 @@ export function result(s: State) {
     net,
     boom,
     badge: s.saved ? 'SECOND CHANCE' : s.replica ? 'FAKE' : covered ? 'INSURED' : badge,
-    over: sudden(s)
-      ? s.strikes.filter((v) => v < 2).length <= 1
-      : s.mode === 'Endless Auction'
-        ? (s.humans ?? [0]).some((i) => s.cash[i] <= 0 || (boom && s.leader === i))
-        : s.round >= rounds(s) || boom || s.cash.some((n) => n <= 0),
+    over:
+      s.ended || (s.mode === 'Debt Simulator' && s.cash.some((n, i) => n >= s.debt[i]))
+        ? true
+        : sudden(s)
+          ? s.strikes.filter((v) => v < 2).length <= 1
+          : s.mode === 'Endless Auction'
+            ? (s.humans ?? [0]).some((i) => s.cash[i] <= 0 || (boom && s.leader === i))
+            : s.round >= rounds(s) || boom || s.cash.some((n) => n <= 0),
   }
 }
 export function bid(s: State, seat: number, amount: number): State {
@@ -257,12 +267,15 @@ export function tick(s: State, ms: number, r: number, bots: Bidder): State {
   if (s.phase === 'REVEAL' && !s.opened) {
     if (elapsed < 1500) return { ...s, elapsed }
     const { net, boom } = result(s)
-    const awards = s.cash.map((_, i) => {
+    const awards = s.cash.map((n, i) => {
       const row = [...(s.awards?.[i] ?? [0, 0, 0, 0, 0, 0])]
       if (s.leader === i) {
         row[0] = Math.max(row[0], -net)
         row[2] = Math.max(row[2], net)
         if (boom) row[4]++
+        if (n + net <= 0) row[7] = Math.max(1, 100 - s.round)
+        if (!boom) row[8] = Math.max(row[8] ?? 0, 10000 - Math.abs(net))
+        row[9] = Math.max(row[9] ?? 0, n + net)
       }
       if (s.passed[i] && s.strikes[i] < 2) row[3]++
       return row
@@ -278,7 +291,15 @@ export function tick(s: State, ms: number, r: number, bots: Bidder): State {
       strikes,
       elimination: s.elimination.map((r, i) => r || (strikes[i] >= 2 ? s.round : 0)),
       cash: s.cash.map((n, i) =>
-        !sudden(s) && team(s, i, s.leader) ? (s.saved ? Math.max(1, n + net) : n + net) : n,
+        s.recipient === i
+          ? s.saved
+            ? Math.max(1, n + result(s).item.actualValue)
+            : n + result(s).item.actualValue
+          : !sudden(s) && team(s, i, s.leader)
+            ? s.saved
+              ? Math.max(1, n + net)
+              : n + net
+            : n,
       ),
     }
   }

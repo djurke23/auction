@@ -24,7 +24,6 @@ import {
   RotateCcw,
   ScanLine,
   Settings,
-  Trophy,
   Users,
   Volume2,
   VolumeX,
@@ -36,6 +35,8 @@ import { deal, initial, money, pad, reducer, result, tools, type State, type Too
 import { names, type Clue } from './bidders'
 import { items, sounds } from './items'
 import { audio } from './audio'
+import { Podium, Story } from './Finale'
+import { pieces } from './rewards'
 import { Burst } from './Burst'
 import { Shape } from './Crate'
 import { Gallery } from './Gallery'
@@ -54,6 +55,8 @@ import './online.css'
 import './expansion.css'
 import './four.css'
 import './party.css'
+import './six.css'
+import { Quality } from './Quality'
 import { AccountPanel, Leaderboard, useAccount } from './Account'
 import type { Bidder } from './ranking'
 import { Market, TableFX, useDrama } from './Drama'
@@ -88,6 +91,7 @@ const portrait = (i: number) =>
   ({ '--accent': colors[i % 4], '--x': i % 2 ? '100%' : '0%', '--y': i > 1 ? '100%' : '0%' }) as CSSProperties
 const playerNames = (s: State) =>
   s.online?.names ?? (s.mode === 'Boss Auction' ? [...names.slice(0, 3), 'Baron'] : names)
+const effect = (s: State, slot: number) => pieces[(s.online?.gear?.[s.leader ?? -1]?.[slot] ?? 0) - 1]?.color
 const avatarFor = (s: State, i: number) => portrait(s.online?.seats[i] ?? i)
 
 function Counter({ value }: { value: number }) {
@@ -113,7 +117,7 @@ function Bidders({ s }: { s: State }) {
         <Users />
         Bidders<span className="ml-auto dim">{s.cash.length}</span>
       </h2>
-      <div className="roster">
+      <div className="roster" style={s.cash.length === 2 ? { gridTemplateColumns: '1fr 1fr' } : undefined}>
         {playerNames(s).map((name, i) => (
           <div
             style={avatarFor(s, i)}
@@ -354,7 +358,7 @@ function Controls({ s, send }: { s: State; send: Send }) {
   const base = minPrice(s, 0)
   const wallet = balance(s, 0)
   const bidding = s.phase === 'BIDDING',
-    locked = team(s, 0, s.leader) || s.passed[0]
+    locked = team(s, 0, s.leader) || s.passed[0] || !!s.online?.six?.closing || !!s.online?.six?.frozen
   return (
     <div className={'console ' + (bidding ? 'bidding' : '')}>
       <Inspect s={s} send={send} />
@@ -461,7 +465,7 @@ function Outcome({ s, send }: { s: State; send: Send }) {
           <strong>{money(s.leader === null ? 0 : s.price)}</strong>
         </div>
         <div>
-          <span>Actual value</span>
+          <span>{s.recipient !== undefined ? '→ ' + playerNames(s)[s.recipient] : 'Actual value'}</span>
           <strong>{money(item.actualValue)}</strong>
         </div>
         <div>
@@ -531,7 +535,7 @@ function End({
   const { boom } = result(s)
   const order = standings(s)
   const tie = score(s, order[0]) === score(s, order[1])
-  const collector = s.debt[0] > s.cash[0] && s.debt[0] > 0
+  const collector = s.mode !== 'Debt Simulator' && s.debt[0] > s.cash[0] && s.debt[0] > 0
   return (
     <div className="overlay">
       <div
@@ -540,7 +544,7 @@ function End({
         aria-modal="true"
         aria-label="Final scores"
       >
-        <Trophy size={40} className="gold mx-auto" />
+        <Podium s={s} order={order} />
         <h3>
           {collector
             ? 'Debt Collector'
@@ -558,7 +562,7 @@ function End({
             : sudden(s)
               ? 'Last bidder standing'
               : boom
-                ? playerNames(s)[s.leader!] + ' blew up!'
+                ? playerNames(s)[s.recipient ?? s.leader!] + ' blew up!'
                 : s.debt[0]
                   ? 'Debt settled · ' + money(s.debt[0]) + ' deducted'
                   : 'Final net worth'}
@@ -581,8 +585,13 @@ function End({
             </strong>
           </div>
         ))}
+        {s.online?.six?.role && <b>{s.online.six.role}</b>}
+        {s.online?.six?.log.map((l, i) => (
+          <small key={i}>{l}</small>
+        ))}
         <Honours s={s} />
         <Progress profile={profile} />
+        <Story s={s} order={order} names={playerNames(s)} />
         <ClipButton />
         <button
           autoFocus={order.length <= 4}
@@ -856,6 +865,9 @@ function App() {
       )}
       {menu ? (
         <Menu
+          look={config.look}
+          paused={!!modal}
+          reduced={reduce}
           account={account}
           alerts={social.count}
           blocked={account.busy || room.connecting}
@@ -901,7 +913,14 @@ function App() {
               </nav>
             </div>
           </header>
-          <div className={'room venue-' + s.venue + (s.cash.length > 4 ? ' crowd' : '')}>
+          <div
+            className={
+              'room venue-' +
+              s.venue +
+              (s.cash.length > 4 ? ' crowd' : '') +
+              (s.online?.six?.event === 9 && s.online.six.left ? ' haunt6' : '')
+            }
+          >
             <div className="stage">
               <Venue place={s.venue} />
               <TableFX s={s} />
@@ -949,7 +968,15 @@ function App() {
                 reduced={reduce}
               />
               {bidding && s.leader !== null && (
-                <div className="bid-pop" key={s.price} style={avatarFor(s, s.leader)}>
+                <div
+                  className="bid-pop"
+                  key={s.price}
+                  style={{
+                    ...avatarFor(s, s.leader),
+                    boxShadow: effect(s, 7) ? '0 0 20px ' + effect(s, 7) : undefined,
+                    borderColor: effect(s, 7),
+                  }}
+                >
                   <Look value={s.looks[s.leader]} />
                   <span>{playerNames(s)[s.leader]}</span> {money(s.price)}
                 </div>
@@ -1041,7 +1068,9 @@ function App() {
               <Controls s={s} send={send} />
             )}
           </footer>
-          {s.opened && !reduce && s.phase !== 'GAME_OVER' && <Burst boom={boom} win={net > 0} />}
+          {s.opened && !reduce && s.phase !== 'GAME_OVER' && (
+            <Burst tint={effect(s, 6)} boom={boom} win={net > 0} />
+          )}
           {s.phase === 'GAME_OVER' && (
             <End
               s={s}
@@ -1099,10 +1128,20 @@ function App() {
                 show('Multiplayer')
               }}
             />
-          ) : modal === 'Reward vault' ? (
-            <Vault account={account} signIn={() => show('Account')} reduced={reduce} />
-          ) : modal === 'Arena' ? (
-            <Arena room={room} social={social} signIn={() => show('Account')} />
+          ) : ['Inventory', 'Shop', 'Daily', 'Battle Pass', 'Reward vault'].includes(modal ?? '') ? (
+            <Vault
+              initialTab={Math.max(0, ['Inventory', 'Shop', 'Daily', 'Battle Pass'].indexOf(modal ?? ''))}
+              account={account}
+              signIn={() => show('Account')}
+              reduced={reduce}
+            />
+          ) : modal === 'Arena' || modal === 'Ranked' || modal === 'Friends' ? (
+            <Arena
+              initialTab={modal === 'Friends' ? 1 : modal === 'Ranked' ? 0 : undefined}
+              room={room}
+              social={social}
+              signIn={() => show('Account')}
+            />
           ) : modal === 'Account' ? (
             <AccountPanel account={account} look={config.look} show={show} />
           ) : modal === 'Leaderboard' ? (
@@ -1178,7 +1217,7 @@ function App() {
                 has a secret. Every bidder has a reason to lie.
               </p>
               <p>
-                Version 5.0 · 20 modes, {items.length} possible finds and one tool per round. All money is
+                Version 6.0 · 30 modes, {items.length} possible finds and one tool per round. All money is
                 fictional. Solo play works offline. Multiplayer needs a shared server.
               </p>
               <button className="primary w-full" onClick={() => show('How to play')}>
@@ -1241,6 +1280,7 @@ function App() {
                 Live auctioneer
                 <input type="checkbox" checked={announce} onChange={(e) => talk(e.target.checked)} />
               </label>
+              <Quality />
               <label>
                 Reduce motion
                 <input type="checkbox" checked={reduce} onChange={() => setReduce(!reduce)} />

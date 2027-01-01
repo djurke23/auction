@@ -8,6 +8,8 @@ import { mark, shadow, ticket, wood } from './materials'
 
 export interface Pose {
   index: number
+  speaking?: number[]
+  menu?: boolean
   gallery?: boolean
   garage?: number[]
   players?: number[]
@@ -53,10 +55,19 @@ function batch(group: T.Group) {
   }
 }
 export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
+  const menu = !!current().menu
+  const quality = () => {
+    try {
+      return Number(localStorage.getItem('auction.quality') ?? 1)
+    } catch {
+      return 1
+    }
+  }
+  let level = quality()
   const context = canvas.getContext('webgl2', {
     alpha: true,
-    preserveDrawingBuffer: !current().gallery,
-    antialias: true,
+    preserveDrawingBuffer: !current().gallery && !menu,
+    antialias: level !== 0,
     powerPreference: 'low-power',
   })
   if (!context) return null
@@ -326,6 +337,26 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     focus = 0
   const key = new T.DirectionalLight(0xffecd2, 2.38)
   key.position.set(-3, 6, 4)
+  const configureShadows = () => {
+    key.castShadow = renderer.shadowMap.enabled = level >= 2
+    renderer.shadowMap.type = T.PCFShadowMap
+  }
+  configureShadows()
+  Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 4, bottom: -3, near: 0.35, far: 17 })
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.normalBias = 0.018
+  key.shadow.bias = -0.0003
+  function shadowMesh(node: T.Object3D) {
+    if (node instanceof T.Mesh && !node.material.transparent) {
+      node.castShadow = true
+      node.receiveShadow = true
+    }
+  }
+  turn.traverse(shadowMesh)
+  base.traverse((o) => {
+    if (o instanceof T.Mesh) o.receiveShadow = true
+  })
   const rim = new T.DirectionalLight(0xffc670, 3.7)
   rim.position.set(1, 4, -4)
   const cool = new T.DirectionalLight(0xb7dfff, 0.83)
@@ -347,13 +378,17 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       h = canvas.clientHeight
     if (!w || !h) return
     renderer.setPixelRatio(
-      fastMode
-        ? Math.min(1.35, 540 / h)
-        : Math.min(
-            (current().players?.length ?? 0) > 4 ? 1.45 : 2,
-            Math.max(1.35, devicePixelRatio),
-            1050 / h,
-          ),
+      Math.min(
+        [1, 1.45, 1.85, 2.4][level] ?? 1.45,
+        Math.sqrt(([480000, 980000, 1700000, 2600000][level] ?? 980000) / (w * h)),
+        fastMode
+          ? Math.min(1.35, 540 / h)
+          : Math.min(
+              (current().players?.length ?? 0) > 4 ? 1.45 : 2,
+              Math.max(1.35, devicePixelRatio),
+              (level === 3 ? 1650 : 1050) / h,
+            ),
+      ),
     )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -418,9 +453,17 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     frame = 0
   let lastColor = ''
   const warm = new T.Color(0xffffcf)
+  const adjust = () => {
+    level = quality()
+    configureShadows()
+    resize()
+  }
+  window.addEventListener('quality', adjust)
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw)
     const state = current()
+    if (state.paused && !dirty) return
+    if (!dirty && now - last < (menu ? 40 : [32, 22, 15, 10][level])) return
     if (
       document.hidden ||
       (!dirty &&
@@ -472,10 +515,12 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     }
     if (loadModel && !model) {
       model = createModel(items[p.index].name)
+      model.traverse(shadowMesh)
       model.visible = false
       scene.add(model)
       for (const i of p.cargo?.slice(1) ?? []) {
         const extra = createModel(items[i].name)
+        extra.traverse(shadowMesh)
         extra.visible = false
         extras.push(extra)
         scene.add(extra)
@@ -528,11 +573,11 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       bidAge < 0.68 ||
       p.opening ||
       (p.opened && !p.reduced)
-    if (moving && !slow && dt > 0 && dt < 0.049) {
+    if (!menu && moving && !slow && dt > 0 && dt < 0.1) {
       total += dt
       measured++
       if (measured >= 18) {
-        slow = total / measured > 0.024
+        slow = total / measured > (level === 0 ? 0.045 : 0.032)
         measured = 0
         total = 0
       }
@@ -573,8 +618,18 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       const orbit =
         motion *
         (0.36 * Math.sin(time * 0.48) + 0.92 * tension + 0.92 * Math.exp(-flight * 6) * Number(p.opened))
-      camera.position.set(orbit + focus * motion * 2.2, 4.45 - tension * 0.92 - pan * 2.85, 12.2)
+      camera.position.set(
+        orbit +
+          (p.opened && (p.tier ?? 0) >= 3 ? Math.sin(flight * 2) * 1.45 * motion : 0) +
+          focus * motion * 2.2,
+        4.45 - tension * 0.92 - pan * 2.85,
+        12.2,
+      )
       camera.lookAt(focus * motion * 0.75, 0.89 + 0.12 * tension + 0.2 * pan, 0)
+      if (menu) {
+        camera.position.set(orbit * 1.6, 3.25, 12.5)
+        camera.lookAt(0, 1.12, 0)
+      }
       animateHall(p, time, tension, flight, kick, camera.aspect)
     }
     body.visible = !p.storage
@@ -582,7 +637,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
     // The lid clears the mouth first. The item follows a gravity arc, then
     // settles into a slower hover while pointer input controls its yaw and pitch.
     if (model && p.opened) {
-      const t = Math.max(0, flight - 0.095)
+      const t = Math.max(0, flight - 0.095) * (p.venue === 'Mars' ? 0.68 : 1)
       const rise = Math.min(1, t / 0.46)
       const lift = 1 - (1 - rise) ** 2
       const settle = Math.max(0, t - 0.46)
@@ -612,6 +667,10 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       if (!gallery && extras.length && flight < 1.45 && !p.reduced) collide([model, ...extras], flight)
       const rotation = gallery ? -0.64 * (1 - launch) : -2 * pi * (1 - spinIn)
       model.rotation.set(tilt - 0.1 + 0.36 * jump, yaw + rotation + spin, 0.29 * jump, 'YXZ')
+    }
+    if (model && p.tier === 4 && p.opened && !p.gallery && !p.reduced) {
+      model.rotation.z += Math.sin(flight * 4 + p.index) * 0.18
+      model.position.y += 0.12 * Math.sin(flight * (2 + (p.index % 4)))
     }
     flare.visible = !p.collection && !gallery && p.opened && !p.reduced
     wave.visible = flare.visible && flight < 0.65
@@ -658,6 +717,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
   }
   draw(last)
   return () => {
+    window.removeEventListener('quality', adjust)
     cancelAnimationFrame(frame)
     observer.disconnect()
     canvas.removeEventListener('pointerdown', down)
@@ -677,6 +737,7 @@ export function buildScene(canvas: HTMLCanvasElement, current: () => Pose) {
       if ('map' in m && m.map instanceof T.Texture) m.map.dispose()
       m.dispose()
     })
+    key.shadow.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   }

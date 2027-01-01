@@ -1,7 +1,20 @@
 import type { State } from './game'
 import type { Clue } from './bidders'
 import { items } from './items'
+export const sixth = [
+  'The Mole',
+  'Deal or Steal',
+  'Russian Auction',
+  'Bank Heist',
+  'Dictator',
+  'Debt Simulator',
+  'Gift of Death',
+  'Body Swap',
+  '1v1 Duel',
+  'Absolute Chaos',
+] as const
 export const modes = [
+  ...sixth,
   'Classic',
   'Storage Wars 2.0',
   'Chaos Mode',
@@ -24,6 +37,14 @@ export const modes = [
   'Traitor',
 ] as const
 export const venues = [
+  'Dubai',
+  'Midnight Express',
+  'Underwater',
+  'Volcano',
+  'Dracula',
+  'Mars',
+  'Tokyo',
+  'Wall Street',
   'Vault',
   'Casino',
   'Bunker',
@@ -38,14 +59,32 @@ export const tiers = ['Common', 'Rare', 'Epic', 'Legendary', 'Mythic']
 export const hues = ['#c7b194', '#4bbcff', '#cd73ff', '#ffbc25', '#ff4987']
 export type Mode = (typeof modes)[number]
 export type Venue = (typeof venues)[number]
-export type House = { rounds: number; cash: number; seconds: number; bombs: number; auto: boolean }
+export type House = {
+  frequency?: number
+  cards?: boolean
+  voice?: number
+  rounds: number
+  cash: number
+  seconds: number
+  bombs: number
+  auto: boolean
+}
 export const standard: House = { rounds: 5, cash: 1000, seconds: 10, bombs: 8, auto: false }
 export const capacity = (mode?: Mode) =>
-  mode === 'Mystery Duo' ? 2 : mode === 'Boss Auction' ? 3 : mode === 'Team Battle' ? 4 : 8
+  mode === 'Mystery Duo' || mode === '1v1 Duel'
+    ? 2
+    : mode === 'Boss Auction'
+      ? 3
+      : mode === 'Team Battle'
+        ? 4
+        : 8
 export function house(h?: House): House {
   const valid = (n: unknown, options: number[], fallback: number) =>
     typeof n === 'number' && options.includes(n) ? n : fallback
   return {
+    ...(h?.frequency !== undefined ? { frequency: valid(h.frequency, [0, 25, 50, 100], 0) } : {}),
+    ...(h?.cards === false ? { cards: false } : {}),
+    ...(h?.voice !== undefined ? { voice: valid(h.voice, [0, 1, 2, 3, 4, 5], 0) } : {}),
     rounds: valid(h?.rounds, [3, 5, 7, 10], 5),
     cash: valid(h?.cash, [500, 1000, 2000, 5000], 1000),
     seconds: valid(h?.seconds, [6, 10, 15, 20], 10),
@@ -72,6 +111,7 @@ export const faces = ['😂', '😱', '🤑', '🤡', '🔥', '💀']
 export const sudden = (s: State) => s.mode === 'Sudden Death'
 export const needsFriends = (mode?: string) =>
   [
+    ...sixth.filter((m) => !['Debt Simulator', 'Body Swap'].includes(m)),
     'Impostor',
     'Mystery Duo',
     'Traitor',
@@ -81,6 +121,24 @@ export const needsFriends = (mode?: string) =>
     'King of the Table',
   ].includes(mode ?? '')
 export const descriptions: Record<Mode, string> = {
+  'The Mole':
+    'One secret mole earns $200 whenever another buyer loses. Vote after the final reveal to confiscate their bonuses.',
+  'Deal or Steal':
+    'Win a lot, then resell it unopened during a 10-second negotiation. The new buyer keeps the contents.',
+  'Russian Auction':
+    'Take turns picking one of six crates. Exactly one holds a bomb. Bid on the chosen crate.',
+  'Bank Heist':
+    'Each profitable lot adds $300 to the vault. Split it at the end or secretly run. Two thieves lose the loot.',
+  Dictator:
+    'One auctioneer sees the item, sits out bidding and pockets a quarter of the sale. The role rotates.',
+  'Debt Simulator':
+    'Everyone owes $2,000. Clear the debt with profits first or finish with the best balance.',
+  'Gift of Death':
+    'Choose a rival. If you win, you pay the bid and they receive the contents, including any bomb.',
+  'Body Swap': 'Every two rounds the entire table swaps wallets. Plan for your next balance.',
+  '1v1 Duel': 'Two friends, three lots and no bots. Finish with the most cash.',
+  'Absolute Chaos': 'A new event interrupts bidding every five seconds. Use your cards and watch the clock.',
+
   'Storage Wars 2.0': 'Drag to explore a garage for five seconds. One bid buys all six finds.',
   'Chaos Mode': 'A new rule every lot. Play one dirty trick each round in a private room.',
   'Secret Roles': 'Each round brings a private mission. Complete it for a $200 bonus at the reveal.',
@@ -109,11 +167,15 @@ export const descriptions: Record<Mode, string> = {
   Impostor: 'One secret impostor per round can plant a false clue on a rival before bidding.',
 }
 export const rounds = (s: State) =>
-  s.mode === 'Russian Roulette'
-    ? 6
-    : s.mode === 'Endless Auction' || sudden(s)
-      ? Infinity
-      : (s.house?.rounds ?? 5)
+  s.mode === '1v1 Duel'
+    ? 3
+    : s.mode === 'Russian Auction'
+      ? 6
+      : s.mode === 'Russian Roulette'
+        ? 6
+        : s.mode === 'Endless Auction' || sudden(s)
+          ? Infinity
+          : (s.house?.rounds ?? 5)
 export const scale = (s: State) => (s.mode === 'Millionaire' ? 100 : 1)
 export const raises = (s: State) => [50, 100, 250].map((n) => n * scale(s))
 export const golden = (s: State) =>
@@ -142,6 +204,9 @@ export const loanAvailable = (s: State, i: number) =>
   s.phase === 'REVEAL' &&
   s.opened &&
   s.round === 3 &&
+  s.round < rounds(s) &&
+  s.mode !== 'Debt Simulator' &&
+  s.debt[i] === 0 &&
   !sudden(s) &&
   s.cash[i] <= 0 &&
   !items[s.index]?.explodes
@@ -158,6 +223,7 @@ export function buy(s: State, i: number, order: Order): State {
     !s.opened ||
     s.phase !== 'REVEAL' ||
     sudden(s) ||
+    s.mode === '1v1 Duel' ||
     s.round >= rounds(s) ||
     s.orders[i] ||
     s.cash.some((n) => n <= 0) ||
@@ -196,6 +262,12 @@ export function newLot(s: State, prev?: State) {
     if (i === 0) s.time = 6000
     if (i === 1) s.tier = 4
     if (i === 2) s.price = 200
+  }
+  if (s.mode === 'Debt Simulator' && !prev) s.debt = s.cash.map(() => 2000)
+  if (s.mode === 'Body Swap' && prev && prev.round % 2 === 0) {
+    const offset = 1 + Math.floor(Math.random() * (s.cash.length - 1))
+    s.cash = s.cash.map((_, i) => s.cash[(i + offset) % s.cash.length])
+    s.event = 'Wallets swapped'
   }
   if (s.mode === 'Team Battle') s.teams = [0, 0, 1, 1]
   if (s.mode === 'Boss Auction') s.teams = [0, 0, 0, 1]
@@ -274,7 +346,8 @@ export function newLot(s: State, prev?: State) {
 }
 export function score(s: State, i: number) {
   if (sudden(s)) return s.elimination[i] || Number.MAX_SAFE_INTEGER
-  if (s.leader !== null && !s.saved && items[s.index]?.explodes && team(s, i, s.leader)) return -Infinity
+  if (s.leader !== null && !s.saved && items[s.index]?.explodes && team(s, i, s.recipient ?? s.leader))
+    return -Infinity
   return s.cash[i] - s.debt[i]
 }
 export function standings(s: State) {

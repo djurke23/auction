@@ -2,6 +2,7 @@ import type { Settings, Mode, Venue } from './rules'
 import type { State, Tool } from './game'
 
 export type Member = {
+  votes?: number
   vote?: { mode: Mode; venue: Venue }
   gear?: number[]
   seat: number
@@ -22,6 +23,8 @@ export type Lobby = {
 }
 export type Frame = { lobby: Lobby; game: State | null } | { error: string }
 export type Request =
+  | import('./season').SixMove
+  | { type: 'HOST' | 'KICK'; target: number }
   | {
       type: 'CREATE' | 'JOIN'
       key?: string

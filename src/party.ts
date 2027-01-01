@@ -20,12 +20,16 @@ export const attacks = [
 ]
 export const noises = ['Cash', 'Buzzer', 'Boom', 'Suspense']
 export const titles = [
-  'Biggest Clown',
+  'Financial Genius',
   'The Rat',
-  'Mastermind',
-  'Chicken',
-  'Walking Disaster',
-  'Professional Liar',
+  'Capitalist Pig',
+  'Professional Coward',
+  'Terror Magnet',
+  'Oscar Winner',
+  'Biggest Rat',
+  'Speedrun Bankruptcy',
+  '400 IQ',
+  'Tycoon',
 ]
 export type RecordBook = number[]
 export type PartyView = {
@@ -46,7 +50,7 @@ export type PartyView = {
 }
 export function honours(book: RecordBook[]) {
   return titles.flatMap((title, j) => {
-    const max = Math.max(0, ...book.map((row) => row[j]))
+    const max = Math.max(0, ...book.map((row) => row[j] ?? 0))
     return max ? [{ title, winners: book.flatMap((row, i) => (row[j] === max ? [i] : [])) }] : []
   })
 }

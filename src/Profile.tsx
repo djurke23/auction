@@ -1,4 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { Stage } from './Stage'
+import { capacity, sixth } from './rules'
 import { styles } from './rewards'
 import { Award, MapPin, Gamepad2, Users, Play, Check } from 'lucide-react'
 import { rank, reward, type Bidder } from './ranking'
@@ -164,7 +166,54 @@ export function Look({ value }: { value: number }) {
     </div>
   )
 }
+const groups: Record<string, Mode[]> = {
+  'Season 6': [...sixth],
+  Classic: ['Classic', 'Storage Wars', 'Storage Wars 2.0', 'Millionaire', 'Night Shift'],
+  Party: [
+    'The Mole',
+    'Deal or Steal',
+    'Secret Roles',
+    'Trust Issues',
+    'King of the Table',
+    'Traitor',
+    'Impostor',
+    'Dictator',
+  ],
+  Chaos: [
+    'Absolute Chaos',
+    'Chaos Mode',
+    'Hot Potato',
+    'Body Swap',
+    'Russian Roulette',
+    'Russian Auction',
+    'Gift of Death',
+    'Fake or Real',
+  ],
+  'Co-op': ['Bank Heist', 'Mystery Duo', 'Team Battle', 'Boss Auction'],
+  Competitive: ['1v1 Duel', 'Sudden Death', 'Jackpot', 'Debt Simulator', 'Endless Auction'],
+  Custom: [
+    'Classic',
+    'Storage Wars 2.0',
+    'The Mole',
+    'Absolute Chaos',
+    'Hot Potato',
+    'Chaos Mode',
+    'Jackpot',
+    'Trust Issues',
+    'Secret Roles',
+  ],
+}
 const modeArt: Record<Mode, number> = {
+  'The Mole': 17,
+  'Deal or Steal': 11,
+  'Russian Auction': 3,
+  'Bank Heist': 6,
+  Dictator: 0,
+  'Debt Simulator': 9,
+  'Gift of Death': 8,
+  'Body Swap': 16,
+  '1v1 Duel': 23,
+  'Absolute Chaos': 5,
   'Storage Wars 2.0': 15,
   'Secret Roles': 17,
   'Hot Potato': 3,
@@ -192,14 +241,17 @@ export function ModePicker({
   config,
   change,
   full = false,
+  onCategory,
 }: {
   config: Choice
   change: (choice: { mode: Mode; venue: Venue }) => void
   full?: boolean
+  onCategory?: (label: string) => void
 }) {
   const [venue, setVenue] = useState(config.venue)
   const mode = config.mode
-  const [group, filter] = useState(config.mode && modes.indexOf(config.mode) >= 10 ? 1 : 0)
+  const [group, filter] = useState(mode ? Object.values(groups).findIndex((list) => list.includes(mode)) : 0)
+  const [step, tip] = useState(0)
   const offline = location.protocol === 'file:'
   return (
     <div className="setup-picks">
@@ -208,24 +260,38 @@ export function ModePicker({
           <Gamepad2 /> Game mode
         </h4>
       )}
-      <section className="five-filter">
-        {['Party • 5.0', 'Originals'].map((label, i) => (
-          <button key={label} type="button" aria-pressed={i === group} onClick={() => filter(i)}>
-            {label}
-          </button>
-        ))}
+      <section className="six-tabs">
+        {Object.keys(groups)
+          .filter((l) => l !== 'Custom' || (full && !offline))
+          .map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={i === group}
+              onClick={() => {
+                if (i !== group) {
+                  filter(i)
+                  onCategory?.(label)
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
       </section>
-      <div role="group" aria-label="Game mode">
-        {modes
-          .slice(group * 10, group * 10 + 10)
-          .filter((m) => !offline || !needsFriends(m))
+      <div className="modes6" role="group" aria-label="Game mode">
+        {Object.values(groups)
+          [group].filter((m) => !offline || !needsFriends(m))
           .map((m) => (
             <button
               type="button"
               key={m}
               aria-pressed={m === mode}
               aria-label={m}
-              onClick={() => change({ mode: m, venue })}
+              onClick={() => {
+                tip(0)
+                change({ mode: m, venue })
+              }}
             >
               {full && (
                 <>
@@ -238,6 +304,40 @@ export function ModePicker({
             </button>
           ))}
       </div>
+      {full && (
+        <div className="demowrap6">
+          <div className="stage demo6">
+            <Stage
+              key={venue}
+              players={[0, 1]}
+              index={-1}
+              venue={venue}
+              round={6}
+              price={0}
+              tool={null}
+              scanning={false}
+              opening={false}
+              opened={false}
+              paused={false}
+              reduced={read('motion', false)}
+              urgent={false}
+              color="#feb344"
+              tier={mode ? modeArt[mode] % 5 : 0}
+              storage={mode?.startsWith('Storage Wars')}
+            />
+          </div>
+          <b>
+            {venue}
+            {mode
+              ? ' · ' +
+                (capacity(mode) === 2 ? '2' : '2–' + capacity(mode)) +
+                ' · ' +
+                (mode === '1v1 Duel' ? '2' : mode === 'Endless Auction' ? '∞' : '3–6') +
+                ' min'
+              : ''}
+          </b>
+        </div>
+      )}
       <p aria-live="polite">
         {mode ? (
           <>
@@ -248,7 +348,9 @@ export function ModePicker({
           </>
         ) : (
           <>
-            Choose a mode to see its rules.
+            {Object.keys(groups)[group] === 'Custom'
+              ? 'Choose a mode, then set house rules when hosting.'
+              : 'Choose a mode to see its rules.'}
             {!offline && (
               <>
                 {' '}
@@ -261,7 +363,7 @@ export function ModePicker({
       <h4>
         <MapPin /> Venue
       </h4>
-      <div role="group" aria-label="Venue">
+      <div className="venues6" role="group" aria-label="Venue">
         {venues.map((v) => (
           <button
             type="button"
@@ -277,6 +379,26 @@ export function ModePicker({
           </button>
         ))}
       </div>
+      {mode && (
+        <details className="brief6">
+          <summary>How to play · {mode}</summary>
+          <p>
+            {step + 1}/3 ·{' '}
+            {
+              [
+                descriptions[mode],
+                needsFriends(mode)
+                  ? 'Host a room and share the code. Use Party for your role and private actions.'
+                  : 'Use one tool and compare the clue with the bids.',
+                'Raise or pass. Check the reveal and final balance.',
+              ][step]
+            }
+          </p>
+          <button type="button" onClick={() => tip((step + 1) % 3)}>
+            Next
+          </button>
+        </details>
+      )}
     </div>
   )
 }
@@ -292,11 +414,16 @@ export function PlaySetup({
   blocked: boolean
 }) {
   const [choice, select] = useState<Settings | null>(null)
-  const friends = needsFriends(choice?.mode)
+  const [custom, setCustom] = useState(false)
+  const friends = custom || needsFriends(choice?.mode)
   return (
     <div className="play-setup">
       <ModePicker
         full
+        onCategory={(label) => {
+          setCustom(label === 'Custom')
+          select(null)
+        }}
         config={choice ?? { mode: null, venue: config.venue }}
         change={(next) => select({ ...config, ...next })}
       />

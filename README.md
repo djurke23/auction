@@ -1,16 +1,25 @@
-# SILENT AUCTION 5.0
+# SILENT AUCTION 6.0
 
 [Play the public game](https://silent-auction.longether512.chatgpt.site/) in a desktop or mobile browser. Use **Multiplayer → Create room**, then share the six-character code or the invitation link. Guests pick a nickname and click **Ready up**. The host starts the auction. All bidding money is fictional.
 
+## Season 6 · Betrayal
+
+- **The Mole**, **Deal or Steal**, **Russian Auction**, **Bank Heist**, **Dictator**, **Gift of Death**, **1v1 Duel** and **Absolute Chaos** use a private multiplayer room. **Debt Simulator** and **Body Swap** are also available solo. Select a mode for its rules. A host can transfer the lobby or call an inactivity vote.
+- **Party** allows one accepted agreement per player per lot. A handshake permits betrayal. A signed proxy purchase reserves cash until bidding closes and the requester sits out. Deal or Steal replaces negotiations with a ten-second resale window. The buyer sets a price, and a rival must accept before time expires. In The Mole, select **Vote** after the last reveal.
+- Eligible private tables deal three one-use cards per player for the whole match. The host controls cards and event chance. Absolute Chaos triggers events every five seconds. Prohibited moves are checked in the room on the server. Ranked play and cups exclude these moves.
+- **Friends → Messages · Rivalry · Clans** includes friend chat, up to 100 shared game results, gear transfers, private groups for eight and clans for 24. Gifting transfers ownership. Weekly clan wins count from the later of Monday UTC and the time each member joined. Daily login bonuses cycle over seven days.
+- In **Settings**, select a graphics preset and an auctioneer personality. High and Ultra enable real-time shadows. In the results dialog share a 1080 × 1920 PNG or open the last replay. Availability of native sharing and video encoding depends on the device.
+- After changing a Season 6 model run `node --import tsx scripts/silhouettes.mjs` to regenerate its clue paths.
+
 ## Party update
 
-**Play** always opens the mode selector. Switch between Party and Originals for 20 modes. Select **Settings → Language** for English or Serbian Latin. The game uses the device’s available speech voices. Mode names and collectible names stay recognizable across languages.
+**Play** always opens the mode selector. Pick one of 30 modes and preview any of the 17 venues. Open Custom to host with house rules. Select **Settings → Language** for English or Serbian Latin. The game uses the device’s available speech voices. Mode names and collectible names stay recognizable across languages.
 
 - **Storage Wars 2.0** gives five seconds to rotate a garage with six finds before the door closes. **Fake or Real** hides $20 counterfeits. **Jackpot** adds 10% of each accepted bid to the final pot. **Chaos Mode** rolls a rule per round.
 - **Secret Roles** awards $200 for completing a private objective. In **Hot Potato**, the last player holding the fuse loses $450. In **Trust Issues**, agree on a partner before bidding and secretly share or betray. In **King of the Table**, the buyer picks the next rule at reveal.
 - Private room hosts can choose rounds, starting bankroll, time, base bomb chance and automatic rematches. Mode-specific rules take precedence. Share a QR code, vote for a venue and mode, then ready up. Rematches require agreement. Smaller formats retain fixed capacities.
 - Open **Party** to send sound effects, declare a value or use one trick while bidding. Offensive tricks are disabled in team formats, Sudden Death, ranked duels and cups. The black market is also disabled in ranked duels and cups.
-- **Vault & shop → Inventory → Gear** has 18 accessories. A case costs 120 earned coins and always drops a new piece. The 105 collectible finds include 84 variants across 14 new model families. **League** shows accepted friends, two weekly crew goals and a rotating monthly challenge. Crew scoring resets Monday at midnight UTC.
+- **Vault & shop → Inventory → Gear** has 24 accessories including colored bursts and bid trails. A case costs 120 earned coins and always drops a new piece. The 155 collectible finds include 84 variants across 14 model families and 50 additional 3D models. **League** shows accepted friends, two weekly crew goals and a rotating monthly challenge. Crew scoring resets Monday at midnight UTC.
 - Signed-in players may use an optional voice relay configured through TURN_URL (comma-separated URLs) and TURN_SECRET (shared secret). The server issues short-lived credentials. Never store secrets in the source tree.
 
 ## Pick a table

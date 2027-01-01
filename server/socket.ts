@@ -22,6 +22,13 @@ export function attach(server: Server, lanOrigin?: string) {
     for (const client of clients.get(room) ?? []) {
       const { socket, seat, inviteOrigin } = client
       if (socket.readyState !== WebSocket.OPEN) continue
+      if (!room.members.some((m) => m.seat === seat)) {
+        clients.get(room)?.delete(client)
+        for (const [key, lease] of leases) if (lease.socket === socket) leases.delete(key)
+        socket.send(JSON.stringify({ error: 'AFK vote' }))
+        socket.close()
+        continue
+      }
       if (socket.bufferedAmount > 128000) {
         socket.terminate()
         continue

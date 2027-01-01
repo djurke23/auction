@@ -1,3 +1,4 @@
+import { append } from './circle'
 import { rounds } from '../src/rules'
 import type { DB } from './database'
 import { Room } from './room'
@@ -85,6 +86,24 @@ export async function watch(db: DB, owner: string, input: Record<string, unknown
       ? await db.prepare('SELECT handle FROM bidders WHERE owner=?').bind(owner).first<{ handle: string }>()
       : null
     const allowed = !!me && !names.includes(me.handle)
+    const channel = 'spectate:' + code + ':' + (g?.match ?? 'lobby')
+    if (typeof input.comment === 'string' && input.comment.trim()) {
+      if (
+        !allowed ||
+        !me ||
+        !(await append(
+          db,
+          channel,
+          { by: me.handle, at: Date.now(), text: input.comment.trim().slice(0, 110) },
+          Date.now() + alive,
+        ))
+      )
+        return { error: 'Comments unavailable.' }
+    }
+    const chat = await db
+      .prepare('SELECT data FROM arena WHERE id=? AND expires>?')
+      .bind(channel, Date.now())
+      .first<{ data: string }>()
     if (target !== undefined) {
       if (
         !allowed ||
@@ -118,6 +137,7 @@ export async function watch(db: DB, owner: string, input: Record<string, unknown
         item: g?.opened ? result(g).item.name : undefined,
         net: g?.opened ? result(g).net : undefined,
         humans: room.members.map((m) => m.seat),
+        comments: JSON.parse(chat?.data ?? '[]').slice(-6),
         voting: !!voting,
         eligible: allowed,
         votes: names.map((_, i) => Object.values(viewers).filter((v) => v === i + 1).length),

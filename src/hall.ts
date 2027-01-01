@@ -111,7 +111,17 @@ export function hall(
     }
   }
   // Backdrops are built as geometry so camera moves preserve depth.
+  const landscape = group(scene)
+  const swimmer = group(scene)
   const lightColor: Record<string, number> = {
+    Dubai: 0xfeb957,
+    'Midnight Express': 0x73bde5,
+    Underwater: 0x23d7fd,
+    Volcano: 0xff4818,
+    Dracula: 0xea183e,
+    Mars: 0xe68041,
+    Tokyo: 0xff26b9,
+    'Wall Street': 0x48f395,
     Yacht: 0x31e8ed,
     Prison: 0xff7035,
     Kyoto: 0xff477a,
@@ -121,7 +131,72 @@ export function hall(
   if (p.venue && lightColor[p.venue]) {
     neon.color.setHex(lightColor[p.venue])
     box(room, black, 0, 2, -8, 30, 10, 0.3)
-    if (p.venue === 'Orbit' || p.venue === 'Yacht') {
+    const venue = p.venue
+    if (['Dubai', 'Tokyo', 'Midnight Express', 'Wall Street'].includes(venue)) {
+      const city = venue === 'Midnight Express' ? landscape : room
+      for (let i = -15; i <= 15; i++) {
+        const h = 1.7 + 1.4 * Math.cos(i * 17.4) + Number(venue === 'Dubai' && i === -3) * 1.65
+        const x = i * 0.77
+        box(city, iron, x, h * 0.5, -6.9, 0.72, h, 0.64)
+        for (let j = 0; j < h - 0.15; j += 0.29)
+          for (const d of [-1, 1])
+            if (Math.cos(j * i * 2 + d) > 0.03) box(city, neon, x + d * 0.15, j, -6.56, 0.19, 0.083, 0.045)
+        if (venue === 'Dubai') box(city, bronze, x, h, -6.8, 0.06, 1.8, 0.1)
+        if (venue === 'Tokyo' && i % 3 === 0) {
+          box(room, red, x, 2.1, -5.3, 0.54, 2, 0.28)
+          for (let n = 0; n < 4; n++)
+            box(room, neon, x, 1.4 + n * 0.4, -5.14, 0.3, 0.13, 0.05).rotation.z = 0.4 * n
+        }
+        if (venue === 'Wall Street')
+          box(
+            room,
+            i % 4 ? neon : red,
+            x,
+            2.86 + Math.sin(i) * 0.25,
+            -4.4,
+            0.49,
+            0.22 + (i % 5) * 0.039,
+            0.08,
+          )
+      }
+      for (let i = -3; i <= 3; i++) box(room, bronze, i * 2.6, 2, -4.96, 0.12, 6, 0.14)
+      if (venue === 'Midnight Express') for (const y of [0.5, 3]) box(room, wood, 0, y, -4.9, 22, 0.38, 0.32)
+    } else if (venue === 'Underwater') {
+      const glass = new T.MeshPhongMaterial({ color: 0x0e5176 })
+      box(room, glass, 0, 1, -7.81, 26, 9, 0.1)
+      for (let j = -3; j <= 3; j++) ring(room, bronze, 1.54, 0.14, 1.5, -5).position.x = j * 3.2
+      for (let i = 0; i < 75; i++)
+        oval(room, neon, Math.sin(11.2 * i) * 8, (3.8 * (i % 19)) / 19, -6.8, 0.018, 0.026, 0.018)
+      oval(swimmer, black, 0, 0, 0, 1.34, 0.32, 0.32)
+      mesh(swimmer, black, new T.ConeGeometry(0.25, 0.61, 3), 0, 0.38, 0)
+      for (const d of [-1, 1]) oval(swimmer, black, -1.38, d * 0.17, 0, 0.12, 0.38, 0.08).rotation.z = d * 0.5
+      oval(swimmer, neon, 0.94, 0.06, 0.23, 0.046, 0.046, 0.046)
+    } else if (venue === 'Volcano' || venue === 'Mars') {
+      oval(room, neon, -2, 2.75, -7, 1, 1, 0.3)
+      for (let i = -8; i < 9; i++) {
+        const h = 2.7 + Math.sin(i * 2.4)
+        mesh(
+          room,
+          venue === 'Mars' ? bronze : stone,
+          new T.CylinderGeometry(0.28, 1.72, h, 6),
+          i * 1.39,
+          h * 0.5 - 0.43,
+          -5.84,
+        )
+        if (venue === 'Volcano') {
+          box(room, neon, i * 1.39, h - 0.42, -5.84, 0.51, 0.08, 0.45)
+          box(room, neon, i * 1.39, h * 0.5 - 0.42, -4.79, 0.084, h, 0.1).rotation.x = -0.43
+        }
+      }
+    } else if (venue === 'Dracula') {
+      oval(room, neon, 1.8, 2.9, -7.1, 0.98, 0.98, 0.23)
+      for (let j = -5; j <= 5; j++) {
+        const h = 2.3 + 0.74 * Math.cos(j * 3)
+        box(room, iron, j * 1.18, h * 0.5, -5.8, 0.82, h, 0.87)
+        mesh(room, black, new T.ConeGeometry(0.78, 1.28, 4), j * 1.18, h + 0.6, -5.8)
+        box(room, neon, j * 1.18, h - 0.53, -5.34, 0.12, 0.56, 0.06)
+      }
+    } else if (p.venue === 'Orbit' || p.venue === 'Yacht') {
       for (let i = 0; i < 94; i++)
         box(
           room,
@@ -212,6 +287,8 @@ export function hall(
       mesh(room, glow, new T.PlaneGeometry(2, 4.5), x, 1.6, z + 0.14).scale.y = 1.05
     }
   }
+  bake(landscape)
+  bake(swimmer)
   bake(room)
   const host = group(scene, -2.06, 0, -1.38)
   const cast = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, map: shadow() })
@@ -300,7 +377,20 @@ export function hall(
       }
       bake(pet)
     }
-    return { actor, chest, hand, head, pet }
+    const lip = oval(head, ivory, 0, -0.121, 0.354, 0.096, 0.025, 0.025)
+    const notes = group(chest)
+    for (let j = 0; j < 4; j++)
+      box(
+        notes,
+        new T.MeshBasicMaterial({ color: 0x7fe795 }),
+        -0.3 - 0.04 * j,
+        0.47 + 0.043 * j,
+        0.48,
+        0.32,
+        0.14,
+        0.02,
+      ).rotation.z = j * 0.23
+    return { actor, chest, hand, head, pet, lip, notes }
   })
   const face = group(host, 0, 1.71, 0.09)
   const fixed = group(face)
@@ -393,6 +483,16 @@ export function hall(
   return (pose: Pose, time: number, wind: number, flight: number, kick: number, aspect: number) => {
     const motion = pose.reduced ? 0 : 1
     const talk = motion * (Math.abs(kick) * 4 + wind + Math.max(0, 1 - flight) * Number(pose.opened))
+    landscape.position.x = ((time * 3 * motion) % 6) - 3
+    swimmer.position.set(6 * Math.sin(time * 0.26 * motion), 2.3 + 0.24 * Math.sin(time * 2) * motion, -6)
+    swimmer.rotation.y = Math.cos(time * 0.26 * motion) < 0 ? Math.PI : 0
+    if (pose.boom && pose.opened) {
+      room.rotation.z = motion * Math.min(0.032, flight * 0.056)
+      room.position.y = -motion * Math.min(0.3, flight * 0.56)
+    } else {
+      room.rotation.z = 0
+      room.position.y = 0
+    }
     host.visible = !pose.collection
     if (lastLeader !== pose.leader) {
       call = time
@@ -410,14 +510,18 @@ export function hall(
     pointer.rotation.set(-0.24 + point * 0.48, 0, -1.38 + point * 1.72)
     pointer.visible = !!point
     legs.forEach((leg, i) => (leg.rotation.x = motion * 0.41 * Math.sin(time * 5 + i * Math.PI)))
-    bidders.forEach(({ actor, chest, hand, head, pet }, i) => {
+    bidders.forEach(({ actor, chest, hand, head, pet, lip, notes }, i) => {
       const lead = i === pose.leader,
         won = i === pose.winner,
         over = pose.winner !== undefined
       const width = Math.min(3.22, 2.35 * aspect)
-      const x = bidders.length > 1 ? -0.62 * width + (1.6 * width * i) / (bidders.length - 1) : 0
+      const x = pose.menu
+        ? Math.min(2.45, 2.04 * aspect)
+        : bidders.length > 1
+          ? -0.62 * width + (1.6 * width * i) / (bidders.length - 1)
+          : 0
       actor.position.set(x, 0.12 + Math.sin(time * 6) * 0.075 * Number(won) * motion, -3.22 + 0.08 * x * x)
-      actor.scale.setScalar(bidders.length > 5 ? 0.82 : 1.06)
+      actor.scale.setScalar(pose.menu ? 1.38 : bidders.length > 5 ? 0.82 : 1.06)
       actor.rotation.y = -x * 0.245
       const lift = lead || won
       hand.rotation.z = T.MathUtils.lerp(
@@ -426,12 +530,23 @@ export function hall(
         0.24,
       )
       chest.rotation.x = over && !won ? 0.67 : lead ? 0.2 : motion * Math.sin(time * 1.7 + i) * 0.045
-      head.rotation.y = motion * Math.cos(time * 0.88 + i) * 0.34
+      const slam = motion * Number(lead) * Math.max(0, 1 - age * 1.4)
+      const fall = pose.boom && pose.opened && lead ? Math.min(1, flight * 2.3) * motion : 0
+      actor.rotation.x = -fall * 1.62
+      actor.position.y += Number(!!pose.allIn && lead) * 0.38 - motion * fall * 0.28
+      chest.rotation.x += 0.32 * slam * Math.sin(age * 9)
+      lip.scale.y = pose.speaking?.includes(i) ? 0.04 + 0.065 * Math.abs(Math.sin(time * 24)) : 0.015
+      notes.visible = lead && age < 0.78 && !pose.reduced
+      notes.position.set(0.4 * slam, 1.32 * age * (0.78 - age), age * 1.32)
+      notes.rotation.z = age * 3
+      pet.rotation.z = won ? 0.3 * Math.sin(time * 9) * motion : lead ? 0.2 : 0
+      head.rotation.y =
+        pose.leader == null ? motion * Math.cos(time * 0.88 + i) * 0.34 : Math.sign(pose.leader - i) * 0.58
       head.rotation.z = motion * Math.sin(time * 2 + i) * (won ? 0.24 : 0.052)
       pet.position.y = 0.78 + motion * 0.075 * Math.sin(time * 4 + i)
     })
     host.position.y = 0.18
-    host.scale.setScalar(aspect < 1.42 ? 0.9 : 1.06)
+    host.scale.setScalar(pose.menu ? 1.21 : aspect < 1.42 ? 0.9 : 1.06)
     host.rotation.y = 0.43
     face.rotation.set(
       0.14 + motion * Math.sin(time * 2.1) * 0.06 - 0.23 * talk,

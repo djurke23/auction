@@ -42,6 +42,7 @@ export function partyMove(
   now: number,
   names: string[],
   dirty: boolean,
+  defenses?: { guard: boolean; reverse: boolean }[],
 ) {
   const me = p.players[seat]
   if (!Number.isInteger(target)) return false
@@ -118,7 +119,11 @@ export function partyMove(
       if (!rival.claim) return false
       me.called = to
     } else {
-      if (rival.mirror) {
+      if (defenses?.[to]?.guard) return false
+      if (defenses?.[to]?.reverse) {
+        defenses[to].reverse = false
+        to = seat
+      } else if (rival.mirror) {
         rival.mirror = false
         to = seat
       }
@@ -128,6 +133,7 @@ export function partyMove(
       if (move === 'Pickpocket') {
         const recipient = to === seat ? ids[target] : seat
         const amount = Math.max(0, Math.min(75, s.cash[to] - (s.leader === to ? s.price : 1)))
+        if (s.stolen) s.stolen[recipient] += amount
         s.cash = s.cash.map((n, i) => n + (team(s, i, to) ? -amount : team(s, i, recipient) ? amount : 0))
       }
       p.news = move + ' → ' + names[to]

@@ -1,3 +1,4 @@
+import { CirclePanel } from './CirclePanel'
 import { useEffect, useRef, useState } from 'react'
 import { Award, Bell, Eye, Radio, Swords, Trophy, Users, UserPlus } from 'lucide-react'
 import { Look } from './Profile'
@@ -339,11 +340,12 @@ function Watch() {
   const [feed, update] = useState<Feed>()
   const [error, fail] = useState('')
   const busy = useRef(false)
-  async function poll(target?: number) {
+  const [comment, say] = useState('')
+  async function poll(target?: number, comment?: string) {
     if (busy.current && target === undefined) return
     busy.current = true
     try {
-      const data = await api<{ feed: Feed }>('watch', { code, target, round: feed?.round })
+      const data = await api<{ feed: Feed }>('watch', { code, target, comment, round: feed?.round })
       update(data.feed)
       fail('')
     } catch (e) {
@@ -420,6 +422,29 @@ function Watch() {
                   )}
                 </div>
               ))}
+              {f.comments?.map((m) => (
+                <p translate="no" key={m.at}>
+                  <b>{m.by}</b> {m.text}
+                </p>
+              ))}
+              {f.eligible && (
+                <form
+                  className="arena-actions"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void poll(undefined, comment)
+                    say('')
+                  }}
+                >
+                  <input
+                    value={comment}
+                    placeholder="Spectator chat"
+                    maxLength={110}
+                    onChange={(e) => say(e.target.value)}
+                  />
+                  <button className="arena-go">Send</button>
+                </form>
+              )}
             </>
           )}
           <button
@@ -437,20 +462,32 @@ function Watch() {
     </>
   )
 }
-export function Arena({ room, social, signIn }: { room: Room; social: Social; signIn: () => void }) {
+export function Arena({
+  initialTab,
+  room,
+  social,
+  signIn,
+}: {
+  initialTab?: number
+  room: Room
+  social: Social
+  signIn: () => void
+}) {
   const [tab, open] = useState(() =>
-    params.has('watch')
-      ? 3
-      : params.has('friends') || social.count
-        ? 1
-        : room.handle && localStorage.getItem('auction.cup.' + room.handle)
-          ? 2
-          : 0,
+    initialTab !== undefined
+      ? initialTab
+      : params.has('watch')
+        ? 3
+        : params.has('friends') || social.count
+          ? 1
+          : room.handle && localStorage.getItem('auction.cup.' + room.handle)
+            ? 2
+            : 0,
   )
   return (
     <div className="arena network">
       <div className="arena-tabs">
-        {['Ranked', 'Friends', 'Cups', 'Watch'].map((label, i) => (
+        {['Ranked', 'Friends', 'Cups', 'Watch', 'Clubs'].map((label, i) => (
           <button key={label} aria-pressed={tab === i} onClick={() => open(i)}>
             {label}
             {i === 1 && social.count ? ' (' + social.count + ')' : ''}
@@ -468,6 +505,8 @@ export function Arena({ room, social, signIn }: { room: Room; social: Social; si
             Open account
           </button>
         </div>
+      ) : tab === 4 ? (
+        <CirclePanel />
       ) : tab === 0 ? (
         <div className="arena-card">
           <Swords />
@@ -485,7 +524,12 @@ export function Arena({ room, social, signIn }: { room: Room; social: Social; si
           </button>
         </div>
       ) : tab === 1 ? (
-        <Friends room={room} social={social} />
+        <>
+          <button className="arena-go" onClick={() => open(4)}>
+            Messages · Rivalry · Clans
+          </button>
+          <Friends room={room} social={social} />
+        </>
       ) : (
         <Tournament room={room} />
       )}

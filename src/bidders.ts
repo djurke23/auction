@@ -25,7 +25,11 @@ function estimate(clue: Clue) {
       slosh: 350,
     }[clue.value]
   if (clue.kind === 'Scent')
-    return /burnt|concrete|wet fur/.test(clue.value) ? 125 : /leather|metal/.test(clue.value) ? 670 : 375
+    return /burnt|concrete|wet fur|rust|sawdust|grease/i.test(clue.value)
+      ? 125
+      : /leather|metal|incense|brass|wine/i.test(clue.value)
+        ? 670
+        : 375
   // Only the visible silhouette path is available, never the item's price.
   return clue.value.includes('L50 12') || clue.value.includes('L70 25') ? 800 : 360
 }
@@ -69,7 +73,9 @@ export const localBidder: Bidder = {
     return comments[seat][Math.floor((r - 0.72) * 17.85)]
   },
   decide({ seat, cash, price, leader, time }, c, r) {
-    const worth = estimate(c)
+    // Read only the public bid and our one clue. Mira discounts risk, Vex follows competition.
+    const rivals = leader !== null && leader !== seat
+    const worth = estimate(c) + (rivals ? Math.min(price, 650) * [0, 0.18, 0.06, 0.12][seat] : 0)
     const cap = [0, worth * 0.85 + 140 + r * 200, worth * 0.8 + r * 75, worth * 0.38 + r ** 2 * 810][seat]
     const step = leader === null ? 0 : seat === 1 && r > 0.64 ? 100 : seat === 3 && r > 0.86 ? 250 : 50
     const raise = Math.min(price + step, cash)

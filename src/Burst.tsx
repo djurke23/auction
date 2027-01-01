@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 // Launch from the projected opening, including in portrait mode. Position is integrated
 // against real time, so a dropped frame never changes a particle's trajectory.
-export function Burst({ boom, win }: { boom: boolean; win: boolean }) {
+export function Burst({ boom, win, tint }: { boom: boolean; win: boolean; tint?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = ref.current!
@@ -19,7 +19,9 @@ export function Burst({ boom, win }: { boom: boolean; win: boolean }) {
     ctx.scale(dpr, dpr)
     ctx.translate(originX, originY)
     ctx.scale(scale, scale)
-    const palette = ['#ffb129', '#ffe6a1', '#ff6863', '#49dcb0', '#7ec8ff', '#be84ff']
+    const palette = tint
+      ? [tint, '#fff9ed', tint, '#ffd171']
+      : ['#ffb129', '#ffe6a1', '#ff6863', '#49dcb0', '#7ec8ff', '#be84ff']
     const pieces = Array.from({ length: win ? 125 : boom ? 98 : 39 }, (_, i) => {
       const angle = (Math.random() - 0.5) * (boom ? 5.5 : 2.53),
         speed = (win ? 390 : boom ? 480 : 165) + Math.random() * 400
@@ -36,7 +38,7 @@ export function Burst({ boom, win }: { boom: boolean; win: boolean }) {
     })
     const cloud = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
     cloud.addColorStop(0, boom ? '#ffcf77' : '#d2bda4')
-    cloud.addColorStop(0.48, boom ? '#ff6d21a0' : '#b8a89690')
+    cloud.addColorStop(0.48, tint ? tint + 'ba' : boom ? '#ff6d21a0' : '#b8a89690')
     cloud.addColorStop(1, '#6b584300')
     let frame = 0
     const start = performance.now()
@@ -63,7 +65,7 @@ export function Burst({ boom, win }: { boom: boolean; win: boolean }) {
           ctx.rotate(t * p.spin)
           if (p.coin) {
             ctx.scale(Math.max(0.17, Math.abs(Math.cos(t * 7 + i))), 1)
-            ctx.fillStyle = '#ffae19'
+            ctx.fillStyle = tint ?? '#ffae19'
             ctx.strokeStyle = '#ffeb8a'
             ctx.lineWidth = 2
             ctx.beginPath()
@@ -95,7 +97,7 @@ export function Burst({ boom, win }: { boom: boolean; win: boolean }) {
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [boom, win])
+  }, [boom, win, tint])
   return (
     <div className={'effects ' + (boom ? 'boom' : win ? 'win' : 'loss')} aria-hidden="true">
       <canvas ref={ref} />

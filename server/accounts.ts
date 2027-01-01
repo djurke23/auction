@@ -1,3 +1,4 @@
+import { circle } from './circle'
 import { exchange } from './exchange'
 import { wallet } from './wallet'
 import type { DB } from './database'
@@ -101,6 +102,7 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
     return action === 'me'
       ? json({ signed: false, linked: false, profile: null })
       : error('Sign in to continue.', 401)
+  if (action === 'circle') return json(await circle(db, owner, input))
   if (['offers', 'acceptOffer', 'cancelOffer', 'offer'].includes(String(action)))
     return json(await exchange(db, owner, input))
   if (action === 'history') {
@@ -112,6 +114,7 @@ export async function account(db: DB, who: Identity, input: Record<string, unkno
   }
   if (
     [
+      'login6',
       'league',
       'bonus',
       'wear',

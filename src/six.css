@@ -1,0 +1,763 @@
+.night6 {
+  background: #08080c;
+}
+.night6 .cover-art {
+  opacity: 0.34;
+}
+.night6 .showroom6 {
+  inset: 0 -7% 0 29%;
+  z-index: -1;
+}
+.showroom6 .model,
+.demo6 .model {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  transform: none;
+  max-width: none;
+  cursor: grab;
+}
+.veil6 {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #08080b 0%, #0d0c10fa 24%, #0a080acd 32%, transparent 54%),
+    linear-gradient(#07080bcf, transparent 26% 68%, #07080b 99%);
+  pointer-events: none;
+}
+.salon6 {
+  position: absolute;
+  left: 6vw;
+  top: 47%;
+  transform: translateY(-50%);
+  width: min(33vw, 49vh);
+  display: grid;
+  gap: clamp(8px, 1.6vh, 18px);
+}
+.salon6 .wordmark {
+  width: 94%;
+  margin: 0 auto 3%;
+  transform: none;
+  height: auto;
+}
+.season6,
+.choices6 button,
+.dock6 button,
+.tutorial6 button,
+.balance6 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #ffe7c6;
+  font: 700 clamp(15px, 2.3vh, 24px) var(--display);
+  text-transform: uppercase;
+}
+.season6 {
+  color: #6af0c4;
+  letter-spacing: 0.22em;
+  font-size: clamp(13px, 1.8vh, 20px);
+}
+.season6 i {
+  height: 1px;
+  background: #79efbd66;
+  flex: 1;
+}
+.salon6 .launch {
+  width: 100%;
+  min-height: clamp(52px, 8vh, 92px);
+  font-size: clamp(26px, 4.5vh, 54px);
+  margin: 0;
+}
+.choices6 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.choices6 button {
+  height: clamp(40px, 6vh, 70px);
+  background: linear-gradient(170deg, #302925, #171518);
+  border: 1px solid #dfbc804f;
+  border-radius: 9px;
+}
+.choices6 small {
+  font-size: 0.76em;
+  color: #6af0c4;
+}
+.choices6 svg,
+.tutorial6 svg,
+.dock6 svg,
+.balance6 svg {
+  color: #e9b767;
+  width: 1.15em;
+  height: 1.15em;
+}
+.tutorial6,
+.dock6 {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+.tutorial6 button {
+  color: #c4bfb7;
+  font-size: clamp(13px, 1.9vh, 22px);
+}
+.dock6 {
+  position: absolute;
+  bottom: max(env(safe-area-inset-bottom), 2.4vh);
+  left: 5%;
+  right: 5%;
+  padding: 1vh 0;
+  background: linear-gradient(100deg, #2b2421c4, #141318ee 65%);
+  border: 1px solid #fff2dd26;
+  border-radius: 16px;
+  box-shadow: 0 10px 20px #0005;
+}
+.dock6 button {
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  font-size: clamp(13px, 1.95vh, 19px);
+  border-right: 1px solid #fff1;
+}
+.dock6 button:last-child {
+  border: 0;
+}
+.dock6 svg {
+  height: 1.45em;
+  width: 1.45em;
+}
+.salon6 button:hover,
+.dock6 button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.36);
+  border-color: #f6bb60;
+}
+.balance6 {
+  position: absolute;
+  top: 4vh;
+  left: 5vw;
+  color: #ffce5b;
+}
+.balance6 span {
+  color: #fff8;
+}
+@media (max-aspect-ratio: 1/1), (max-width: 760px) {
+  .night6 .showroom6 {
+    inset: 9% -6% 43%;
+  }
+  .veil6 {
+    background: linear-gradient(#09090de0 0%, #08090cab 12%, transparent 32% 43%, #0c0b10 57%);
+  }
+  .salon6 {
+    inset: 10% 5% auto;
+    transform: none;
+    width: auto;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 0.6vh;
+    pointer-events: none;
+  }
+  .salon6 .wordmark {
+    width: min(39vw, 23dvh);
+    margin: 0;
+  }
+  .salon6 .season6 {
+    font-size: 11px;
+  }
+  .salon6 button {
+    pointer-events: auto;
+  }
+  .salon6 .launch,
+  .choices6,
+  .tutorial6 {
+    position: absolute;
+    top: 44dvh;
+    width: min(90vw, 460px);
+  }
+  .salon6 .launch {
+    font-size: 3.6dvh;
+    min-height: 6.7dvh;
+    height: 6.7dvh;
+  }
+  .choices6 {
+    top: 52dvh;
+    gap: 0.7dvh;
+  }
+  .choices6 button {
+    font-size: 16px;
+    height: 5.9dvh;
+    gap: 5px;
+  }
+  .tutorial6 {
+    top: 66.5dvh;
+  }
+  .dock6 {
+    left: 2%;
+    right: 2%;
+    padding: 1.3vh 0;
+    bottom: max(2.8vh, env(safe-area-inset-bottom));
+  }
+  .dock6 button {
+    font-size: clamp(10px, 2.8vw, 14px);
+    line-height: 1.04;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+    gap: 7px;
+  }
+  .dock6 svg {
+    width: 18px;
+    height: 18px;
+  }
+  .balance6 {
+    display: none;
+  }
+  .night6 .player-bar,
+  .night6 .lobby-utilities {
+    top: max(env(safe-area-inset-top), 1.6vh);
+  }
+}
+.dialog:has(.play-setup) {
+  width: min(96vw, 1080px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(12px, 2vw, 30px);
+}
+.dialog .setup-picks .six-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.dialog .setup-picks .six-tabs button {
+  width: 100%;
+  height: 36px;
+  text-transform: uppercase;
+  font: 700 16px var(--display);
+}
+.dialog .play-setup .setup-picks > .modes6:first-of-type {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dialog .play-setup .setup-picks > .modes6:first-of-type button {
+  grid-column: auto;
+  min-height: 78px;
+}
+.demowrap6 {
+  position: relative;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid #ffc66850;
+  border-radius: 15px;
+  background: #0b090d;
+  isolation: isolate;
+}
+.demo6 {
+  inset: 0;
+  position: absolute;
+}
+.demo6 .model {
+  z-index: 1;
+}
+.demowrap6 > b {
+  position: absolute;
+  z-index: 3;
+  bottom: 9px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 700 16px var(--display);
+  white-space: nowrap;
+  background: #0b090de6;
+  color: #ffe093;
+}
+.dialog .setup-picks > div.venues6 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 5px;
+}
+.dialog .setup-picks > div.venues6 button {
+  font-size: 15px;
+  min-height: 34px;
+}
+.dialog .play-setup .setup-picks {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 9px 20px;
+}
+.play-setup .six-tabs,
+.play-setup .modes6 {
+  grid-column: 1;
+}
+.play-setup .demowrap6 {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.play-setup .setup-picks > p,
+.play-setup .setup-picks > h4,
+.play-setup .setup-picks > .venues6,
+.play-setup .brief6 {
+  grid-column: 1/-1;
+}
+.dialog .play-setup .setup-picks > p {
+  margin: 0;
+  min-height: 44px;
+}
+.brief6 {
+  font-size: 14px;
+  color: #e9d6b5;
+}
+.brief6 summary {
+  cursor: pointer;
+  color: #77dabd;
+}
+@media (max-width: 780px) {
+  .dialog .play-setup .setup-picks {
+    display: block;
+  }
+  .demowrap6 {
+    min-height: 0;
+    height: 17dvh;
+    margin: 7px 0;
+  }
+  .demowrap6 > b {
+    bottom: 3px;
+    font-size: 12px;
+  }
+  .dialog .play-setup .setup-picks > .modes6:first-of-type button {
+    min-height: 6vh;
+    font-size: 14px;
+    gap: 3px;
+  }
+  .dialog .play-setup .setup-picks > .modes6 .sprite {
+    height: 3.4vh;
+  }
+  .dialog .play-setup .setup-picks > .venues6 {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 0 0 6px;
+  }
+  .dialog .play-setup .setup-picks > .venues6 button {
+    min-width: 82px;
+  }
+  .dialog .setup-picks .six-tabs {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .dialog .setup-picks .six-tabs button {
+    height: 29px;
+    font-size: 14px;
+  }
+  .dialog .play-setup .setup-picks > p {
+    font-size: 14px;
+  }
+}
+.six-panel {
+  border-bottom: 1px solid #f8c66a44;
+  padding-bottom: 12px;
+}
+.six-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.six-panel input[type='number'] {
+  width: 110px;
+  background: #111;
+  border: 1px solid #aa916a;
+  color: #fff;
+  padding: 6px;
+}
+.six-panel .send6 {
+  margin: 8px 0;
+  width: 100%;
+  background: #814810;
+}
+.six-panel aside {
+  padding: 9px;
+  border: 1px solid #57e5af;
+  color: #a5f9cb;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.six-panel aside svg {
+  max-height: 110px;
+}
+.six-panel .scan6 svg {
+  clip-path: inset(22% 0 22%);
+}
+.cards6 {
+  display: flex;
+  gap: 6px;
+}
+.party-dialog .dialog .cards6 button {
+  flex: 1;
+  font-size: 14px;
+  min-height: 88px;
+  padding: 4px;
+  background: radial-gradient(ellipse at top, #603777, #1d1525);
+  border-color: #c69adf;
+  animation: deal6 0.35s ease-out;
+}
+.cards6 b {
+  display: block;
+  font-size: 25px;
+  color: #e6adff;
+}
+@keyframes deal6 {
+  from {
+    transform: translateY(30px) rotate(-8deg);
+    opacity: 0.2;
+  }
+}
+.ice6,
+.blast6,
+.rain6,
+.boxes6 {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+  z-index: 9;
+  font: bold 36px var(--display);
+  color: white;
+}
+.ice6 {
+  background: #148acc55;
+  box-shadow: inset 0 0 65px #aff;
+}
+.blast6 {
+  background: radial-gradient(#fe6216, #290a09aa);
+  animation: deal6 0.22s ease-out;
+}
+.boxes6 {
+  background: #08080ad9;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-content: center;
+}
+.boxes6 b {
+  width: 100%;
+  text-align: center;
+  font-size: 20px;
+}
+.boxes6 button,
+.rain6 button {
+  border-radius: 6px;
+  background: #88421d;
+  border: 2px solid #ffd674;
+  color: #fff9ce;
+  padding: 10px;
+  pointer-events: auto;
+  font-size: 20px;
+}
+.rain6 button {
+  position: absolute;
+  animation: cash6 2.3s linear infinite;
+  background: #215c37;
+}
+@keyframes cash6 {
+  from {
+    top: 5%;
+    transform: rotate(22deg);
+  }
+  to {
+    top: 85%;
+    transform: rotate(-12deg);
+  }
+}
+.room:has(.party-dark) .console .clue,
+.room:has(.party-dark) .tools {
+  visibility: hidden;
+}
+.room.haunt6 .model {
+  animation: haunt6 0.4s infinite alternate;
+}
+@keyframes haunt6 {
+  to {
+    transform: translateY(-4px) rotate(1deg);
+  }
+}
+@media (max-width: 760px) {
+  .dock6 button:nth-child(5) {
+    display: none;
+  }
+  .night6 .showroom6 {
+    inset: 6% -6% 43%;
+  }
+  .night6 .player-bar {
+    left: 3vw;
+    right: auto;
+  }
+  .night6 .player-bar button {
+    font-size: 13px;
+  }
+}
+.network .arena-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.network .arena-tabs button {
+  font-size: clamp(13px, 3vw, 17px);
+  padding-inline: 3px;
+}
+.circle6 {
+  display: grid;
+  gap: 9px;
+  color: #ffe4bb;
+}
+.row6 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+.circle6 button,
+.circle6 select {
+  min-width: 0;
+  border: 1px solid #ffb74866;
+  background: #211e22;
+  color: #ffeada;
+  padding: 9px 5px;
+  border-radius: 7px;
+  font-weight: 700;
+}
+.circle6 button[aria-pressed='true'] {
+  border-color: #ffc752;
+  background: #613e16;
+}
+.circle6 summary {
+  cursor: pointer;
+  color: #ecc37b;
+}
+.circle6 select {
+  width: 100%;
+}
+.circle6 button:disabled {
+  opacity: 0.53;
+}
+.circle6 .row6 input {
+  min-width: 0;
+}
+.stats6 {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.stats6 > div {
+  display: contents;
+}
+.stats6 b {
+  max-width: 110px;
+  overflow-wrap: anywhere;
+}
+.chat6 {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: 190px;
+  overflow: auto;
+  min-height: 34px;
+  padding: 10px;
+  background: #0d0a10;
+  border-radius: 9px;
+}
+.chat6 p {
+  margin: 3px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chat6 b {
+  color: #85ebc9;
+}
+.circle6 .gallery {
+  height: 270px;
+}
+.avatar.style-15,
+.avatar.style-16 {
+  animation: glow6 1.75s alternate ease-in-out infinite;
+}
+.avatar.style-16 {
+  animation-duration: 2.4s;
+}
+@keyframes glow6 {
+  from {
+    box-shadow: 0 0 5px var(--glow);
+  }
+  to {
+    box-shadow:
+      0 -5px 16px var(--glow),
+      inset 0 -5px 12px var(--glow);
+  }
+}
+.podium6 {
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 4px;
+  color: #ffce69;
+  height: 100px;
+}
+.podium6 > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  animation: rise6 0.52s cubic-bezier(0.22, 1.45, 0.4, 1) both;
+}
+@keyframes rise6 {
+  from {
+    opacity: 0;
+    transform: translateY(23px) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.podium6 .avatar {
+  height: 39px;
+  width: 39px;
+}
+.podium6 b {
+  width: 70px;
+  border-radius: 6px 6px 0 0;
+  color: #201509;
+  background: linear-gradient(#fff6dd, #8e8fa1);
+  font: 800 17px var(--display);
+  height: 27px;
+}
+.podium6 > div:first-child b {
+  height: 36px;
+  background: linear-gradient(#fff495, #f39823);
+}
+.podium6 > div:nth-child(3) b {
+  height: 22px;
+  background: linear-gradient(#ffc496, #aa7353);
+}
+.end .story6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #8fefdb;
+  font: 700 16px var(--display);
+  min-height: 34px;
+  margin: 0 7px;
+}
+.dialog.end {
+  overflow: auto;
+  max-height: 94dvh;
+}
+.reduced .podium6 > div,
+.reduced .avatar {
+  animation: none;
+}
+.dialog .play-setup .setup-picks .six-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.play-setup .play-options {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding: 6px;
+  background: #171415;
+  border-radius: 10px;
+  margin-top: 8px;
+}
+@media (min-width: 781px) and (max-height: 920px) {
+  .dialog:has(.play-setup) {
+    padding: 12px 23px;
+  }
+  .dialog:has(.play-setup) h3 {
+    margin-bottom: 6px;
+    font-size: 28px;
+  }
+  .dialog .play-setup .setup-picks {
+    gap: 6px 14px;
+  }
+  .dialog .play-setup .setup-picks > .modes6:first-of-type button {
+    min-height: 0;
+    padding: 3px;
+    gap: 2px;
+    font-size: 16px;
+  }
+  .dialog .play-setup .sprite {
+    height: 4dvh;
+  }
+  .dialog .play-setup .setup-picks .six-tabs button {
+    min-height: 29px;
+    height: 29px;
+  }
+  .dialog .play-setup .setup-picks .six-tabs {
+    margin: 0;
+  }
+  .dialog .play-setup .setup-picks > h4 {
+    margin: 0;
+  }
+  .dialog .play-setup .setup-picks > .venues6 button {
+    min-height: 34px;
+    height: 34px;
+    line-height: 1;
+    padding: 1px;
+  }
+}
+@media (max-width: 780px) {
+  .dialog .play-setup .setup-picks .six-tabs button {
+    font-size: clamp(11px, 3.45vw, 15px);
+    padding: 0;
+    min-height: 32px;
+  }
+  .dialog .play-setup .setup-picks > .modes6:first-of-type button {
+    padding: 4px 1px;
+  }
+  .dialog .play-setup .setup-picks > .modes6:first-of-type {
+    gap: 4px;
+  }
+}
+
+.six-panel .cards6 button small {
+  display: block;
+  color: #f4d9f9;
+  font: 500 12px/1.12 'Barlow';
+  margin-top: 5px;
+}
+.six-panel .cards6 button {
+  height: auto;
+  min-height: 114px;
+}
+.dialog .play-setup .setup-picks > .modes6:first-of-type button:last-child:nth-child(3n + 1) {
+  grid-column: 1/-1;
+  flex-direction: row;
+}
+.dialog .play-setup .six-tabs button:last-child:nth-child(4n + 3) {
+  grid-column: span 2;
+}
+@media (max-height: 900px) {
+  .dialog.end.full-table .podium6 {
+    height: 68px;
+  }
+  .dialog.end.full-table .podium6 .avatar {
+    width: 25px;
+    height: 25px;
+  }
+  .dialog.end.full-table .podium6 b {
+    height: 18px;
+    font-size: 14px;
+  }
+  .dialog.end.full-table .rank {
+    padding: 2px 0;
+    font-size: 16px;
+  }
+  .dialog.end.full-table .clip-btn {
+    display: inline-flex;
+    margin: 6px auto;
+  }
+}

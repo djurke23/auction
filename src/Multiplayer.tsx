@@ -449,6 +449,25 @@ export function Multiplayer({
           <CopyButton title="Invite link" value={url} />
         </div>
       </div>
+      {!lobby.pool && (
+        <details className="house-rules">
+          <summary>Manage seats</summary>
+          {lobby.members
+            .filter((m) => m.seat !== lobby.me)
+            .map((m) => (
+              <label key={m.seat}>
+                {m.name}
+                {host && (
+                  <button onClick={() => room.post({ type: 'HOST', target: m.seat })}>Make host</button>
+                )}
+                <button onClick={() => room.post({ type: 'KICK', target: m.seat })}>
+                  Vote AFK {m.votes ?? 0}
+                </button>
+              </label>
+            ))}
+          <p>Majority vote after 30s of inactivity.</p>
+        </details>
+      )}
       <PartyLobby lobby={lobby} url={url} post={room.post} />
       {lobby.watch && <CopyButton title="Watch link" value={location.origin + '/?watch=' + lobby.code} />}
       {room.handle && (

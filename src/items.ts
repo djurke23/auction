@@ -1,3 +1,4 @@
+import { artifacts } from './artifacts'
 import { collectibles } from './catalog'
 // Paths use a shared 100 × 100 viewBox. Each clue exposes only a clipped fragment.
 export const sounds = {
@@ -288,4 +289,5 @@ export const items = [
     'It subscribed you to every streaming service.',
   ),
   ...collectibles,
+  ...artifacts,
 ]

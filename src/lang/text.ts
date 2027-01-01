@@ -13,6 +13,24 @@ export function setLanguage(lang: string) {
 }
 if (typeof document !== 'undefined') setLanguage(language)
 const text: Record<string, string> = {
+  [descriptions['The Mole']]:
+    'Krtica dobija 200 dolara kad drugi kupac izgubi. Posle poslednjeg otvaranja glasajte da joj oduzmete bonuse.',
+  [descriptions['Deal or Steal']]:
+    'Posle pobede imaš 10 sekundi da preprodaš zatvoren sanduk. Novi kupac zadržava sadržaj.',
+  [descriptions['Russian Auction']]:
+    'Redom birate jedan od šest sanduka. U jednom je bomba. Svi licitirate za izabrani sanduk.',
+  [descriptions['Bank Heist']]:
+    'Svaka isplativa kupovina dodaje 300 dolara u sef. Podelite plen ili pobegni sa svime. Dva lopova gube plen.',
+  [descriptions.Dictator]:
+    'Voditelj vidi predmet, ne licitira i dobija četvrtinu prodajne cene. Menjate se svake runde.',
+  [descriptions['Debt Simulator']]:
+    'Svi dugujete 2.000 dolara. Prvi otplati dug ili završi sa najboljim saldom.',
+  [descriptions['Gift of Death']]:
+    'Izaberi protivnika. Ako pobediš, plaćaš ponudu i poklanjaš mu sadržaj, čak i bombu.',
+  [descriptions['Body Swap']]: 'Svake dve runde svi menjate novčanike. Isplaniraj potrošnju unapred.',
+  [descriptions['1v1 Duel']]: 'Dva prijatelja, tri sanduka i bez botova. Pobedi sa više novca.',
+  [descriptions['Absolute Chaos']]:
+    'Na svakih pet sekundi licitacije stiže novi događaj. Koristi karte i prati vreme.',
   [descriptions.Classic]:
     'Pet rundi sa 1.000 dolara. Pobeđuje najbogatiji. Zlatni sanduk u finalu donosi duplo ili ništa.',
   [descriptions['Storage Wars 2.0']]:
@@ -557,7 +575,133 @@ Legendary|Legendarni
 Mythic|Mitski
 Drag to inspect ·|Prevuci za pregled ·
 An underground blind auction for up to eight friends. AI rivals fill empty seats. Every crate has a secret. Every bidder has a reason to lie.|Tajna aukcija za do osam prijatelja. Botovi popunjavaju mesta. Svaki sanduk skriva tajnu i svako ima razlog za blef.
-Version 5.0 · 20 modes,|Verzija 5.0 · 20 modova,
+Version 6.0 · 30 modes,|Verzija 6.0 · 30 modova,
+Online account|Online nalog
+Spectator chat|Čet gledalaca
+Season 06 · Betrayal|Sezona 06 · Izdaja
+Season 6|Sezona 6
+Competitive|Takmičenje
+Custom|Po meri
+Chaos|Haos
+Co-op|Zajedno
+Choose a mode, then set house rules when hosting.|Izaberi mod i podesi pravila pri kreiranju sobe.
+Host a room and share the code. Use Party for your role and private actions.|Napravi sobu i podeli kod. U odeljku Ekipa su tvoja uloga i tajni potezi.
+Use one tool and compare the clue with the bids.|Iskoristi jedan alat i uporedi trag sa ponudama.
+Raise or pass. Check the reveal and final balance.|Podigni ponudu ili odustani. Pogledaj otvaranje i konačno stanje.
+How to play ·|Kako se igra ·
+Graphics|Grafika
+Low|Niska
+Medium|Srednja
+High|Visoka
+Gentleman|Gospodin
+Toxic|Provokator
+Comedian|Komičar
+Mafia Boss|Mafijaš
+Event chance|Šansa za događaj
+Cards|Karte
+Cards ·|Karte ·
+Negotiations|Pregovori
+Resell crate|Preprodaj sanduk
+Resale opens after bidding|Preprodaja počinje posle licitacije
+Pay to pass|Plati za odustajanje
+Buy clue|Kupi trag
+Share profit|Podeli zaradu
+Buy for me|Kupi za mene
+Send offer|Pošalji ponudu
+Amount|Iznos
+Handshake|Na reč
+Contract|Ugovor
+Keep crate|Zadrži sanduk
+Keep promise|Održi reč
+Betray|Izdaj
+Pay a rival to sit out this lot.|Plati protivniku da preskoči ovu licitaciju.
+Get their clue now.|Saznaj protivnikov trag odmah.
+Give half your profit if you win.|Podeli pola zarade ako pobediš.
+Buy through them up to your limit. A contract reserves funds and passes your seat.|Drugi kupuje za tebe do zadatog iznosa. Ugovor rezerviše novac i preskačeš licitaciju.
+Your promise can be broken.|Možeš da prekršiš obećanje.
+The server enforces the contract.|Server garantuje izvršenje ugovora.
+Offer sent|Ponuda poslata
+Find the mole|Otkrij krticu
+You are the mole|Ti si krtica
+Who is the mole?|Ko je krtica?
+Vote|Glasaj
+Pick a crate|Izaberi sanduk
+Run|Beži
+Split|Podeli
+Hide cash|Sakrij novac
+Cash hidden|Novac sakriven
+Wallets swapped|Novčanici zamenjeni
+Frozen|Zamrznut
+Police Raid|Racija
+Power Outage|Nestanak struje
+Money Rain|Kiša novca
+Double Trouble|Dupla nevolja
+Bomb Swap|Zamena bombe
+Mirror World|Svet ogledala
+Thief|Lopov
+Lucky Seven|Srećna sedmica
+Last Second|Poslednja sekunda
+Haunted Crate|Ukleti sanduk
+Reflect a hostile move|Vrati napad
+Stop a rival for 3s|Zaustavi igrača na 3 s
+Undo the last bid|Poništi poslednju ponudu
+Block hostile moves|Blokiraj napade
+See their cash and cards|Pogledaj novac i karte
+Fake a blast on their screen|Lažna eksplozija na tuđem ekranu
+Reveal the silhouette|Otkrij siluetu
+Steal a random card|Ukradi nasumičnu kartu
+Repeat the last card|Ponovi poslednju kartu
+Survive one bomb|Preživi jednu bombu
+Manage seats|Upravljaj mestima
+Make host|Postavi domaćina
+Vote AFK|Glas za izbacivanje
+Share results|Podeli rezultat
+Daily streak ·|Dnevni niz ·
+Collected|Preuzeto
+Clubs|Klubovi
+Messages · Rivalry · Clans|Poruke · Rivalstvo · Klanovi
+Messages|Poruke
+Group|Grupa
+Clan|Klan
+Wars|Ratovi
+Add a friend to unlock messages and rivalry.|Dodaj prijatelja za poruke i poređenje rezultata.
+Rivalry ·|Rivalstvo ·
+Showroom ·|Kolekcija ·
+Gift gear|Pokloni opremu
+Select accessory|Izaberi opremu
+Confirm transfer|Potvrdi prenos
+Group name|Ime grupe
+Message|Poruka
+Stolen $|Ukradeno $
+Bluffs|Blefovi
+Betrayals|Izdaje
+Workshop|Radionica
+Lost civilization|Izgubljena civilizacija
+Deep space|Duboki svemir
+Curiosities|Čudesa
+Iron filings|Opiljci gvožđa
+Machine oil|Mašinsko ulje
+Sawdust|Piljevina
+Hot rubber|Vruća guma
+Wire insulation|Izolacija kablova
+Metal polish|Sredstvo za poliranje
+Steam|Para
+Flaking rust|Rđa
+Incense|Tamjan
+Dusty clay|Prašnjava glina
+Cold metal|Hladni metal
+Dry soil|Suva zemlja
+Fine sand|Sitan pesak
+Old wine|Staro vino
+Warm bakelite|Topao bakelit
+Wild mint|Divlja nana
+Pine and varnish|Bor i lak
+Steel and grease|Čelik i mast
+Lamp oil|Petrolej
+Polished brass|Polirani mesing
+Returns department closed.|Reklamacije ne primamo.
+Silas wants it back.|Silas ga traži nazad.
+Sold as seen.|Kupljeno u viđenom stanju.
 possible finds and one tool per round. All money is fictional. Solo play works offline. Multiplayer needs a shared server.|predmeta i jedan alat po rundi. Novac je izmišljen. Solo igra radi bez interneta. Za igru s ekipom je potreban server.
 `
 for (const line of (labels + more).split('\n')) {

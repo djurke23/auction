@@ -82,8 +82,9 @@ export function cloudTable(
         const lag = Math.min(500, (performance.now() - sent) / 2)
         if (game?.phase === 'BIDDING') game.time = Math.max(0, game.time - lag)
         if (game?.online?.previewMs) game.online.previewMs = Math.max(0, game.online.previewMs - lag)
-        delay =
-          game?.phase === 'BIDDING'
+        delay = game?.online?.six?.closing
+          ? 250
+          : game?.phase === 'BIDDING'
             ? game.time < 2000
               ? 95
               : 195
@@ -101,7 +102,7 @@ export function cloudTable(
         seq--
       }
       status(true)
-      delay = Math.min(4500, 450 * ++failures)
+      delay = Math.min(4500, 400 * 2 ** Math.min(4, failures++) + Math.random() * 150)
     } finally {
       clearTimeout(timeout)
       busy = false

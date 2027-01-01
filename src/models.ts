@@ -1,3 +1,4 @@
+import { studio } from './artifacts'
 import { variants } from './catalog'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -587,6 +588,314 @@ export function createModel(name: string) {
       )
       break
     default: {
+      const artifact = studio.get(name)
+      if (artifact !== undefined) {
+        const c = [brass, gold, red, white, purple][Math.floor(artifact / 10)]
+        const disk = (color: number, x: number, y: number, z: number, r: number) =>
+          (drum(color, x, y, z, r, 0.12).rotation.x = pi / 2)
+        const loop = (x: number, y: number, r: number) => ring(c, x, y, 0, r, 0.082, false)
+        const block = (w: number, h: number, d: number, y = 0) => box(c, 0, y, 0, w, h, d)
+        const column = () => {
+          drum(c, 0, -0.63, 0, 0.51, 0.15)
+          drum(c, 0, -0.19, 0, 0.11, 0.84)
+        }
+        const panel = () => {
+          block(1.16, 1.58, 0.79)
+          box(black, 0, 0.28, 0.4, 0.96, 0.74, 0.06)
+          box(cyan, 0, 0.28, 0.44, 0.79, 0.53, 0.03)
+        }
+        const wheels = () => {
+          for (const x of sides)
+            for (const d of sides) drum(black, 0.48 * x, -0.36, 0.46 * d, 0.31, 0.22).rotation.x = pi / 2
+        }
+        const antenna = () => {
+          rod(steel, [0, 0.26, 0], [0.24, 0.9, 0], 0.035)
+          ball(red, 0.24, 0.9, 0, 0.095)
+        }
+        const eyes = () => {
+          for (const d of sides) ball(black, d * 0.2, 0.15, 0.43, 0.09, 0.07, 0.052)
+        }
+        switch (artifact) {
+          case 0:
+            block(0.15, 1.45, 0.14)
+            box(steel, 0, 0.56, 0, 1.26, 0.4, 0.42)
+            for (const d of sides) box(black, d * 0.6, 0.56, 0, 0.12, 0.48, 0.48)
+            break
+          case 1:
+            block(0.26, 1.4, 0.23)
+            box(steel, 0.12, 0.72, 0, 0.64, 0.21, 0.28)
+            box(steel, 0.12, 0.37, 0, 0.64, 0.14, 0.27)
+            box(black, -0.1, 0.55, 0, 0.24, 0.26, 0.28)
+            break
+          case 2:
+            box(steel, 0.1, 0, 0, 1.6, 0.44, 0.09)
+            box(brass, -0.89, 0, 0, 0.22, 0.56, 0.28)
+            loop(-0.85, 0, 0.29)
+            for (let k = 0; k < 10; k++)
+              add(new T.ConeGeometry(0.09, 0.2, 4), steel, -0.56 + k * 0.15, -0.31, 0).rotation.z = pi
+            break
+          case 3:
+            box(red, 0, 0.26, 0, 1.05, 0.55, 0.55)
+            box(black, -0.2, -0.27, 0, 0.3, 0.81, 0.38).rotation.z = -0.21
+            rod(steel, [0.51, 0.26, 0], [1.04, 0.26, 0], 0.13, 0.015)
+            break
+          case 4:
+            ball(gold, 0, 0, 0, 0.68, 0.57, 0.68)
+            box(gold, 0, -0.16, 0.28, 1.42, 0.1, 1.24)
+            box(brass, 0, 0.46, 0, 0.14, 0.34, 0.64)
+            break
+          case 5:
+            for (const d of sides) drum(black, 0, 0.52 * d, 0, 0.68, 0.11)
+            for (let k = 0; k < 11; k++) ring(brass, 0, k * 0.087 - 0.44, 0, 0.46, 0.056)
+            break
+          case 6:
+            block(1.6, 0.87, 0.87)
+            for (let k = 0; k < 3; k++) box(steel, 0, 0.24 * k - 0.27, 0.45, 1.36, 0.09, 0.04)
+            loop(0, 0.48, 0.22)
+            break
+          case 7:
+            disk(steel, 0, 0, 0, 0.72)
+            disk(white, 0, 0, 0.09, 0.63)
+            rod(red, [0, 0, 0.18], [0.28, 0.44, 0.18], 0.043)
+            drum(brass, 0, -0.75, 0, 0.17, 0.22)
+            break
+          case 8:
+            box(steel, 0, 0.35, 0, 1.3, 0.29, 0.64)
+            block(0.47, 0.81, 0.53, -0.17)
+            block(1, 0.2, 0.74, -0.6)
+            rod(steel, [0.6, 0.35, 0], [1.14, 0.35, 0], 0.19, 0.01)
+            break
+          case 9:
+            drum(red, 0, 0, 0, 0.62, 0.76)
+            rod(brass, [0, 0.38, 0], [0.76, 0.94, 0], 0.14, 0.04)
+            loop(-0.55, 0.16, 0.38)
+            break
+          case 10:
+            disk(c, 0, 0.26, 0, 0.53)
+            around(12, 0.74, (x, z) => gem(gold, x, z + 0.26, 0, 0.115))
+            column()
+            eyes()
+            break
+          case 11:
+            ball(green, 0, 0, 0, 0.58, 0.74, 0.58)
+            drum(green, 0, 0.73, 0, 0.32, 0.36, 0.2)
+            for (const d of sides) loop(0.54 * d, 0.28, 0.27)
+            drum(c, 0, -0.68, 0, 0.32, 0.14)
+            break
+          case 12:
+            drum(gold, 0, 0, 0, 0.3, 1, 0.69)
+            ring(brass, 0, -0.47, 0, 0.67, 0.07)
+            ball(black, 0, -0.58, 0, 0.18)
+            loop(0, 0.56, 0.14)
+            break
+          case 13:
+            ball(red, 0, 0, 0, 0.54, 0.8, 0.44)
+            eyes()
+            gem(gold, 0, -0.06, 0.43, 0.15, 0.23)
+            for (const d of sides) rod(c, [d * 0.33, 0.45, 0], [d * 0.63, 1, 0], 0.2, 0.015)
+            break
+          case 14:
+            box(steel, 0, 0, 0, 1.08, 1.56, 0.32, 0.14)
+            for (let i = 0; i < 6; i++) box(black, 0, i * 0.21 - 0.5, 0.169, i % 2 ? 0.65 : 0.84, 0.06, 0.04)
+            break
+          case 15:
+            ball(c, 0, 0.12, 0, 0.48, 0.61, 0.47)
+            eyes()
+            for (const d of sides) box(blue, d * 0.46, 0.12, 0, 0.3, 1.12, 0.61).rotation.z = d * 0.23
+            drum(c, 0, -0.55, 0, 0.71, 0.21)
+            gem(blue, 0, 0.59, 0.36, 0.17)
+            break
+          case 16:
+            ball(green, 0, 0, 0, 0.56, 0.78, 0.41)
+            for (const d of sides)
+              for (let i = -1; i <= 1; i++)
+                rod(c, [0.2 * d, 0.27 * i, 0], [0.85 * d, 0.51 * i, 0], 0.087, 0.032)
+            ball(c, 0, 0.71, 0, 0.28)
+            break
+          case 17:
+            column()
+            drum(gold, 0, 0.4, 0, 0.55, 0.65, 0.14)
+            ring(red, 0, 0.71, 0, 0.5, 0.04)
+            break
+          case 18:
+            disk(c, 0, 0, 0, 0.76)
+            ring(brass, 0, 0, 0.09, 0.61, 0.06, false)
+            gem(gold, 0, 0, 0.14, 0.32, 0.45)
+            break
+          case 19:
+            add(new T.ConeGeometry(0.98, 1.32, 4), cyan)
+            box(gold, 0, -0.62, 0, 1.44, 0.12, 1.44)
+            add(new T.ConeGeometry(0.22, 0.3, 4), gold, 0, 0.55, 0)
+            break
+          case 20:
+            box(black, 0, -0.45, 0, 1.52, 0.32, 1.08)
+            drum(steel, 0, 0, 0, 0.07, 0.83)
+            ball(red, 0, 0.45, 0, 0.28)
+            drum(red, 0.45, -0.29, 0.14, 0.13, 0.13)
+            break
+          case 21:
+            panel()
+            box(gold, 0, -0.18, 0.54, 1.1, 0.1, 0.39)
+            ball(black, -0.26, -0.07, 0.58, 0.12)
+            break
+          case 22:
+            box(blue, 0, 0, 0, 1.1, 0.32, 1.75).rotation.x = 0.14
+            box(red, 0, 0.55, -0.76, 1.12, 0.8, 0.19)
+            for (const d of sides) {
+              ball(gold, d * 0.23, 0.24, 0, 0.14)
+              for (const z of sides) drum(steel, 0.44 * d, -0.37, 0.69 * z, 0.04, 0.82)
+            }
+            break
+          case 23:
+            box(black, 0, 0, 0, 1.31, 1.4, 0.32)
+            box(red, 0, 0.16, 0.16, 1.05, 0.71, 0.045)
+            for (let j = 0; j < 9; j++) box(gold, (j - 4) * 0.12, -0.6, 0.17, 0.065, 0.2, 0.018)
+            break
+          case 24:
+            box(steel, 0, 0, 0, 1.73, 0.58, 1.06)
+            box(black, 0, 0.15, 0.51, 1.35, 0.11, 0.06)
+            for (const d of sides) disk(red, d * 0.46, -0.1, 0.54, 0.1)
+            break
+          case 25:
+            loop(0, 0.15, 0.66)
+            for (const d of sides) {
+              ball(black, 0.57 * d, -0.27, 0, 0.26, 0.43, 0.36)
+              disk(red, 0.62 * d, -0.27, 0.3, 0.21)
+            }
+            break
+          case 26:
+            box(black, 0, 0, 0, 1.7, 1.08, 0.27)
+            box(white, 0, 0.12, 0.15, 1.52, 0.61, 0.05)
+            for (const d of sides) disk(black, d * 0.38, 0.12, 0.2, 0.21)
+            break
+          case 27:
+            ring(black, 0, 0, 0, 0.78, 0.13, false)
+            disk(red, 0, 0, 0, 0.26)
+            for (let j = 0; j < 3; j++)
+              rod(steel, [0, 0, 0], [0.78 * Math.sin(j * 2.094), -0.78 * Math.cos(j * 2.094), 0], 0.08)
+            break
+          case 28:
+            block(1, 1, 1)
+            for (const d of sides) for (const j of sides) ball(cyan, d * 0.28, j * 0.28, 0.52, 0.085)
+            ball(white, 0, 0.5, 0, 0.1)
+            break
+          case 29:
+            panel()
+            for (const d of sides) rod(gold, [0, 0.52, 0.51], [d * 0.18, 0.24, 0.51], 0.038)
+            ball(white, 0, 0.06, 0.5, 0.14)
+            break
+          case 30:
+            block(1.42, 0.47, 0.83)
+            wheels()
+            antenna()
+            box(blue, -0.33, 0.36, 0, 0.57, 0.27, 0.62)
+            break
+          case 31:
+            add(new T.DodecahedronGeometry(0.72), brass).scale.set(1.14, 0.95, 0.84)
+            for (let j = 0; j < 5; j++)
+              gem(red, 0.52 * Math.sin(j * 1.25), 0.52 * Math.cos(j * 1.25), 0.4, 0.13)
+            break
+          case 32:
+            ball(c, 0, 0, 0, 0.78, 0.77, 0.68)
+            ball(blue, 0, 0, 0.41, 0.7, 0.51, 0.41)
+            drum(steel, 0, -0.66, 0, 0.5, 0.25)
+            break
+          case 33:
+            drum(c, 0, 0, 0, 0.37, 1.13)
+            for (const d of sides) {
+              box(blue, 0.97 * d, 0, 0, 1.08, 0.84, 0.1)
+              for (let j = 0; j < 5; j++) box(steel, d * (0.49 + 0.23 * j), 0, 0.07, 0.02, 0.84, 0.04)
+            }
+            antenna()
+            break
+          case 34:
+            column()
+            drum(steel, 0, 0.28, 0, 0.8, 0.45, 0.12).rotation.z = 0.42
+            rod(white, [0, 0.28, 0], [-0.32, 0.99, 0], 0.034)
+            ball(red, -0.32, 0.99, 0, 0.092)
+            break
+          case 35:
+            ball(green, 0, 0, 0, 0.62, 0.88, 0.62)
+            around(7, 0.57, (x, z) => ball(cyan, x, 0.29, z, 0.075))
+            break
+          case 36:
+            drum(gold, 0, 0.25, 0, 0.31, 0.79, 0.58, 8)
+            around(4, 0.88, (x, z) => {
+              rod(steel, [0, 0.15, 0], [x, -0.54, z], 0.049)
+              drum(black, x, -0.56, z, 0.17, 0.12)
+            })
+            break
+          case 37:
+            drum(cyan, 0, 0, 0, 0.43, 1.24)
+            for (const d of sides) drum(steel, 0, d * 0.61, 0, 0.57, 0.28)
+            for (let j = 0; j < 4; j++) ring(white, 0, j * 0.22 - 0.31, 0, 0.44, 0.035)
+            break
+          case 38:
+            rod(steel, [-0.5, -0.96, 0], [-0.5, 0.98, 0], 0.112)
+            box(red, 0.08, 0.55, 0, 1.09, 0.69, 0.07)
+            disk(white, 0.12, 0.55, 0.06, 0.2)
+            break
+          case 39:
+            disk(blue, 0, 0, 0, 0.66)
+            loop(0, 0, 0.7)
+            gem(red, 0, 0.23, 0.15, 0.08, 0.31)
+            gem(white, 0, -0.23, 0.15, 0.08, 0.31)
+            loop(0, 0.88, 0.13)
+            break
+          case 40:
+            ball(white, 0, 0, 0, 0.62, 0.5, 0.57)
+            loop(-0.62, 0.08, 0.3)
+            rod(gold, [0.42, 0, 0], [1, 0.58, 0], 0.19, 0.094)
+            drum(purple, 0, 0.46, 0, 0.39, 0.1)
+            ball(gold, 0, 0.58, 0, 0.14)
+            break
+          case 41:
+            add(new T.TorusGeometry(0.49, 0.105, 8, 30, pi * 1.44), steel, 0, -0.19, 0).rotation.z = pi * 0.6
+            drum(brass, -0.22, 0.58, 0, 0.24, 0.53)
+            break
+          case 42:
+            box(brass, 0, -0.25, 0, 1.42, 0.6, 0.9)
+            box(purple, 0, 0.48, -0.38, 1.4, 0.87, 0.11)
+            drum(gold, 0, 0.13, 0, 0.19, 0.42)
+            ring(white, 0, 0.28, 0, 0.29, 0.04)
+            break
+          case 43:
+            drum(brass, 0.13, 0, 0, 0.63, 1.38, 0.12).rotation.z = -pi / 2
+            ball(red, -0.67, 0, 0, 0.27)
+            break
+          case 44:
+            for (const d of sides) ball(red, 0.214 * d, 0, 0, 0.5, 0.62, 0.6)
+            rod(brass, [0, 0.46, 0], [0.13, 0.85, 0], 0.05)
+            ball(green, 0.32, 0.8, 0, 0.26, 0.11, 0.14)
+            break
+          case 45:
+            ball(purple, 0, 0.2, 0, 0.69)
+            ball(white, -0.21, 0.56, 0.53, 0.11)
+            drum(gold, 0, -0.59, 0, 0.49, 0.32, 0.66)
+            break
+          case 46:
+            rod(steel, [0, -0.81, 0], [0, 0.6, 0], 0.084)
+            loop(0, 0.78, 0.2)
+            box(steel, 0, 0.25, 0, 1, 0.12, 0.18)
+            for (const d of sides) rod(steel, [0, -0.8, 0], [0.67 * d, -0.42, 0], 0.12, 0.04)
+            break
+          case 47:
+            ball(brass, 0, 0.15, 0, 0.65)
+            drum(brass, 0, -0.31, 0, 0.64, 0.82, 0.74)
+            disk(blue, 0, 0.1, 0.6, 0.36)
+            ring(gold, 0, 0.1, 0.68, 0.36, 0.067, false)
+            break
+          case 48:
+            ring(gold, 0, 0.56, 0, 0.36, 0.12, false)
+            box(gold, 0, -0.34, 0, 0.15, 1.25, 0.15)
+            for (const d of [0, 1]) box(gold, 0.12, -0.89 + d * 0.29, 0, 0.41, 0.15, 0.16)
+            break
+          case 49:
+            add(new T.TorusGeometry(0.62, 0.156, 8, 28, pi), brass).rotation.z = pi
+            for (const d of sides) box(brass, 0.62 * d, 0.29, 0, 0.31, 0.64, 0.27)
+        }
+        break
+      }
       const variant = variants.get(name)
       if (!variant) throw new Error('No 3D model for ' + name)
       const { family, paint: c, edition: e } = variant

@@ -44,7 +44,12 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     let prize: Reward | undefined
     if (action === 'league') return { league: await league(db, owner, now) }
     if (action === 'wallet') return { wallet: w }
-    if (action === 'case') {
+    if (action === 'login6') {
+      if ((v.lastLogin ?? -1) >= w.day) return { error: 'Collected' }
+      v.streak = v.lastLogin === w.day - 1 ? ((v.streak ?? 0) % 7) + 1 : 1
+      v.lastLogin = w.day
+      prize = { label: 'Day ' + v.streak, coins: [15, 25, 40, 55, 70, 100, 180][v.streak - 1] }
+    } else if (action === 'case') {
       const pool = pieces.filter((x) => !v.collection?.includes(x.id))
       if (!pool.length || w.coins < 120) return { error: 'Case unavailable.' }
       const drop =
@@ -55,7 +60,7 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     } else if (action === 'wear') {
       if (typeof id !== 'number' || !v.collection?.includes(id)) return { error: 'Unlock this gear first.' }
       const slot = pieces[id - 1].slot
-      v.gear ??= Array(6).fill(0)
+      v.gear = Array.from({ length: 8 }, (_, i) => v.gear?.[i] ?? 0)
       v.gear[slot] = v.gear[slot] === id ? 0 : id
     } else if (action === 'bonus') {
       const { tasks } = await league(db, owner, now)
@@ -106,7 +111,12 @@ export async function wallet(db: DB, owner: string, input: Record<string, unknow
     ) {
       if (action === 'purchase') {
         const cost = styles[id][3]
-        if ((id >= 13 && id !== limited(w.season)) || !cost || cost > w.coins || v.owned.includes(id))
+        if (
+          (id >= 13 && id <= 14 && id !== limited(w.season)) ||
+          !cost ||
+          cost > w.coins ||
+          v.owned.includes(id)
+        )
           return { error: 'Purchase unavailable. Check your balance and inventory.' }
         w.coins -= cost
         v.owned.push(id)

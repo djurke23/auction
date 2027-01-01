@@ -1,5 +1,6 @@
 export type Cup = { names: string[]; size: number; code: string; winners: Record<string, string> }
 export type Feed = {
+  comments?: import('./circle').ChatLine[]
   names: string[]
   looks: number[]
   cash?: number[]

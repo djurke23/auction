@@ -4,15 +4,26 @@ import { QrCode, Dices, X, Trophy, Flame, Timer, Users } from 'lucide-react'
 import { capacity, modes, venues, standard, type House, type Settings } from './rules'
 import { missions, noises, attacks, edicts, honours } from './party'
 import type { Lobby, Request } from './protocol'
-import { money, type State } from './game'
+import { money, result, type State } from './game'
 import { audio } from './audio'
+import { SixPanel, SixFX, sixNotice } from './SixPanel'
+import { voices } from './season'
 import { names } from './bidders'
 
 export function HouseRules({ config, change }: { config: Settings; change: (c: Settings) => void }) {
   const h = config.house ?? standard
   const update = (patch: Partial<House>) => change({ ...config, house: { ...h, ...patch } })
-  const fixed = ['Sudden Death', 'Endless Auction', 'Russian Roulette'].includes(config.mode)
+  const fixed = [
+    'Sudden Death',
+    'Endless Auction',
+    'Russian Roulette',
+    'Russian Auction',
+    '1v1 Duel',
+  ].includes(config.mode)
   const customCash = !['Sudden Death', 'Boss Auction', 'Millionaire', 'Mystery Duo'].includes(config.mode)
+  const allowCards = !['Mystery Duo', '1v1 Duel', 'Team Battle', 'Sudden Death', 'Boss Auction'].includes(
+    config.mode,
+  )
   const fields = [
     ['rounds', 'Rounds', [3, 5, 7, 10], fixed],
     ['cash', 'Starting cash', [500, 1000, 2000, 5000], !customCash],
@@ -45,6 +56,41 @@ export function HouseRules({ config, change }: { config: Settings; change: (c: S
       <label>
         Auto rematch when everyone agrees
         <input type="checkbox" checked={h.auto} onChange={(e) => update({ auto: e.target.checked })} />
+      </label>
+      {allowCards && (
+        <>
+          {' '}
+          {config.mode !== 'Absolute Chaos' && (
+            <label>
+              Event chance
+              <select value={h.frequency ?? 0} onChange={(e) => update({ frequency: +e.target.value })}>
+                {[0, 25, 50, 100].map((n) => (
+                  <option key={n} value={n}>
+                    {n}%
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Cards
+            <input
+              type="checkbox"
+              checked={h.cards !== false}
+              onChange={(e) => update({ cards: e.target.checked })}
+            />
+          </label>
+        </>
+      )}
+      <label>
+        Silas
+        <select value={h.voice ?? 0} onChange={(e) => update({ voice: +e.target.value })}>
+          {voices.map((v, i) => (
+            <option key={v} value={i}>
+              {v}
+            </option>
+          ))}
+        </select>
       </label>
       <p>Special mode rules override house rules. Custom games are unranked.</p>
     </details>
@@ -113,6 +159,10 @@ export function PartyPanel({ s, post }: Props) {
     ref.current?.close()
     report('')
   }, [s.phase, s.round])
+  const x = s.online?.six
+  useEffect(() => {
+    if (x?.closing && s.leader === 0 && !ref.current?.open) ref.current?.showModal()
+  }, [!!x?.closing])
   const preview = s.online?.previewMs ?? s.preview ?? 0
   if (!p)
     return preview > 0 ? (
@@ -141,7 +191,7 @@ export function PartyPanel({ s, post }: Props) {
               : p.requests.length
                 ? 'Partnership requested'
                 : 'Choose a partner'
-            : p.news
+            : sixNotice(s) || p.news
   const to = participants.includes(target) ? target : participants[0]
   const showTarget = (humans = false) => (
     <select aria-label="Target" value={humans ? to : target} onChange={(e) => choose(+e.target.value)}>
@@ -157,6 +207,7 @@ export function PartyPanel({ s, post }: Props) {
   )
   return (
     <>
+      <SixFX s={s} post={post} />
       {p.dark && playing && <div className="party-dark">Blackout</div>}
       {notice && !s.opened && <div className="party-notice">{notice}</div>}
       {p.fuse === 0 && playing && (
@@ -169,10 +220,16 @@ export function PartyPanel({ s, post }: Props) {
           Pass to {people[to]}
         </button>
       )}
-      {(!s.opened || king || !!p.effects.length) && (
+      {(!s.opened || king || !!p.effects.length || !!x?.log.length || s.mode === 'The Mole') && (
         <button className="party-launch" onClick={() => ref.current?.showModal()}>
           <Dices size={17} />
-          {king ? 'Rule' : s.opened ? 'Report' : 'Party'}
+          {king
+            ? 'Rule'
+            : s.mode === 'The Mole' && s.opened && result(s).over
+              ? 'Vote'
+              : s.opened
+                ? 'Report'
+                : 'Party'}
         </button>
       )}
       <dialog className="party-dialog" ref={ref}>
@@ -181,6 +238,7 @@ export function PartyPanel({ s, post }: Props) {
             <X />
           </button>
           <h3>{s.opened ? 'Round report' : 'Party tricks'}</h3>
+          {x && <SixPanel s={s} post={post} />}
           {king && (
             <>
               <h4>Choose the next rule</h4>
@@ -196,9 +254,9 @@ export function PartyPanel({ s, post }: Props) {
           {p.effects.map((v, i) => (
             <p key={i}>{v}</p>
           ))}
-          {!s.opened && (
+          {!s.opened && !x?.closing && (
             <>
-              {notice && <p>{notice}</p>}
+              {notice && notice !== x?.role && <p>{notice}</p>}
               {s.mode === 'Trust Issues' && (
                 <>
                   {inspect && p.paired === undefined && (
@@ -228,7 +286,7 @@ export function PartyPanel({ s, post }: Props) {
                   </button>
                 </>
               )}
-              {p.dirty && (
+              {p.dirty && s.mode !== '1v1 Duel' && (
                 <>
                   <h4>Bluff about the value</h4>
                   <div>

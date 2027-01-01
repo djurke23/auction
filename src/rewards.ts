@@ -20,6 +20,8 @@ export const styles = [
   ['Spectre', 'Mask', '#68ffe0', 0],
   ['Aurora', 'Aura', '#94faff', 480],
   ['Blood moon', 'Aura', '#ff4c5d', 480],
+  ['Phantom fire', 'Aura', '#c577ff', 750],
+  ['Ocean storm', 'Aura', '#37edda', 750],
 ] as const
 export const limited = (season: number) => 13 + (season % 2)
 export const recipes: Record<number, number> = { 11: 3, 12: 6 }
@@ -32,7 +34,7 @@ export type Offer = {
   incoming: number
   expires: number
 }
-export const slots = ['Gavel', 'Gloves', 'Chair', 'Pet', 'Banner', 'Entrance']
+export const slots = ['Gavel', 'Gloves', 'Chair', 'Pet', 'Banner', 'Entrance', 'Burst', 'Bid trail']
 export const pieces = slots.flatMap((slot, i) =>
   ['Solar', 'Arctic', 'Ruby'].map((edition, j) => ({
     id: i * 3 + j + 1,
@@ -43,6 +45,8 @@ export const pieces = slots.flatMap((slot, i) =>
 )
 export type League = { rows: { name: string; games: number; wins: number; points: number }[]; tasks: Task[] }
 export type Vault = {
+  streak?: number
+  lastLogin?: number
   collection?: number[]
   gear?: number[]
   claims?: string[]
@@ -81,6 +85,24 @@ export function goals(w: Wallet) {
     { label: 'Finish 50 matches', have: w.games, goal: 50, coins: 500, key: 'a5' },
     { label: 'Win a tournament', have: w.cups, goal: 1, coins: 600, key: 'a6' },
   ]
+  for (let i = 0; i < 5; i++) {
+    const count = Array.from({ length: 10 }, (_, k) => k + i * 10 + 105).filter((j) => w.loot[j] > 0).length
+    badges.push({
+      key: 'set' + i,
+      label: ['Workshop', 'Lost civilization', 'Arcade', 'Deep space', 'Curiosities'][i],
+      coins: 300,
+      have: count,
+      goal: 10,
+    })
+  }
+  const secret = w.loot[150] > 0 && w.loot[153] > 0
+  badges.push({
+    key: 'secret6',
+    label: secret ? 'Key to the future' : '???',
+    coins: 500,
+    have: +secret,
+    goal: 1,
+  })
   const pass: Task[] = [50, 100, 175, 250, 350, 475, 625, 800, 1000, 1250].map((goal, i) => {
     const style = i === 4 || i === 9 ? 7 + (w.season % 2) * 2 + Number(i === 9) : undefined
     return {
@@ -96,6 +118,7 @@ export function goals(w: Wallet) {
 }
 export function available(w: Wallet) {
   return (
+    Number(w.vault.lastLogin !== w.day) +
     Number(w.vault.spin !== w.day) +
     Object.values(goals(w))
       .flat()

@@ -20,9 +20,17 @@ import {
 import { PlayerBar, type useAccount } from './Account'
 import { Art, Equipment } from './Equipment'
 import { money, tools } from './game'
+import { Stage } from './Stage'
+import { Calendar, Ticket, ShoppingBag, Trophy, Package, Crown } from 'lucide-react'
 import { audio } from './audio'
 
 export type Panel =
+  | 'Inventory'
+  | 'Shop'
+  | 'Daily'
+  | 'Battle Pass'
+  | 'Ranked'
+  | 'Friends'
   | 'Choose a mode'
   | 'Arena'
   | 'Reward vault'
@@ -99,6 +107,9 @@ function Title() {
 }
 
 export function Menu({
+  look,
+  paused,
+  reduced,
   account,
   alerts,
   blocked,
@@ -108,6 +119,9 @@ export function Menu({
   toggle,
 }: {
   account: ReturnType<typeof useAccount>
+  look: number
+  paused: boolean
+  reduced: boolean
   alerts: number
   blocked: boolean
   play: () => void
@@ -122,7 +136,28 @@ export function Menu({
     return () => document.removeEventListener('fullscreenchange', change)
   }, [])
   return (
-    <section className="lobby">
+    <section className="lobby night6">
+      <div className="stage showroom6">
+        <Stage
+          key={look}
+          menu
+          players={[look]}
+          index={-1}
+          venue="Manor"
+          round={6}
+          price={0}
+          tool={null}
+          scanning={false}
+          opening={false}
+          opened={false}
+          paused={paused}
+          reduced={reduced}
+          urgent={false}
+          color="#feb344"
+          tier={3}
+        />
+      </div>
+      <div className="veil6" />
       <div className="cover-art" />
       <div className="cover-sparks" aria-hidden="true">
         {Array.from({ length: 46 }, (_, i) => (
@@ -156,68 +191,91 @@ export function Menu({
           </button>
         )}
       </div>
-      <div className="lobby-content">
-        <Title />
-        <div className="lobby-rule">
-          <span />
+      <div className="salon6">
+        <div className="season6">
           <i />
-          <span />
+          Season 06 · Betrayal
+          <i />
         </div>
-        <div className="lobby-options">
-          <button className="primary launch" disabled={blocked} onClick={play}>
-            <Play fill="currentColor" />
-            {blocked ? 'Connecting…' : 'Play'}
-            <ChevronsRight />
-          </button>
-          <button className="option friends" disabled={blocked} onClick={() => show('Multiplayer')}>
-            <Users /> Multiplayer <span>2–8</span>
-            <ChevronRight />
+        <Title />
+        <button className="primary launch" disabled={blocked} onClick={play}>
+          <Play fill="currentColor" />
+          {blocked ? 'Connecting…' : 'Play'}
+          <ChevronsRight />
+        </button>
+        <div className="choices6">
+          <button className="friends" disabled={blocked} onClick={() => show('Multiplayer')}>
+            <Users />
+            Multiplayer <small>2–8</small>
           </button>
           {import.meta.env.VITE_TABLE_API && (
-            <div className="lobby-pair vault-links">
-              <button className="option" onClick={() => show('Reward vault')}>
-                <Gift />
-                Vault & shop
-              </button>
-              <button className="option" onClick={() => show('Arena')}>
+            <>
+              <button onClick={() => show('Friends')}>
                 <Swords />
-                Arena {alerts > 0 && <strong>({alerts})</strong>}
+                Friends {alerts > 0 && <small>{alerts}</small>}
               </button>
-            </div>
+              <button onClick={() => show('Ranked')}>
+                <Trophy />
+                Ranked
+              </button>
+            </>
           )}
-          <button className="option club-link" onClick={() => show('Bidder Club')}>
+          <button className="club-link" onClick={() => show('Bidder Club')}>
             <Award />
-            Bidder Club{' '}
-            <small>
-              {account.profile
-                ? account.profile.coins + ' coins · ' + account.profile.xp + ' XP'
-                : 'Avatar · Skins · XP'}
-            </small>
+            Bidder Club
           </button>
-          <div className="lobby-pair guide-row">
-            <button className="option guide" onClick={() => show('How to play')}>
-              <BookOpen />
-              How to play
-              <ChevronRight />
-            </button>
-            <button className="option collection" onClick={() => show('3D Collection')}>
-              <Box />
-              3D Collection
-              <ChevronRight />
-            </button>
-          </div>
-          <div className="lobby-pair">
-            <button className="option" onClick={() => show('Settings')}>
-              <Settings />
-              Settings
-            </button>
-            <button className="option" onClick={() => show('About')}>
-              <Info />
-              About
-            </button>
-          </div>
+        </div>
+        <div className="tutorial6">
+          <button onClick={() => show('How to play')}>
+            <BookOpen />
+            How to play
+          </button>
+          <button onClick={() => show('3D Collection')}>
+            <Box />
+            3D Collection
+          </button>
         </div>
       </div>
+      <div className="dock6">
+        {import.meta.env.VITE_TABLE_API && (
+          <>
+            <button onClick={() => show('Inventory')}>
+              <Package />
+              Inventory
+            </button>
+            <button onClick={() => show('Shop')}>
+              <ShoppingBag />
+              Shop
+            </button>
+            <button onClick={() => show('Battle Pass')}>
+              <Ticket />
+              Battle Pass
+            </button>
+            <button onClick={() => show('Daily')}>
+              <Calendar />
+              Daily
+            </button>
+            <button onClick={() => show('Leaderboard')}>
+              <Crown />
+              Leaderboard
+            </button>
+          </>
+        )}
+        <button onClick={() => show('Settings')}>
+          <Settings />
+          Settings
+        </button>
+        <button onClick={() => show('About')}>
+          <Info />
+          About
+        </button>
+      </div>
+      {account.profile && (
+        <div className="balance6">
+          <Gift />
+          {account.profile.coins} <span>· {account.profile.xp} XP</span>
+        </div>
+      )}
     </section>
   )
 }

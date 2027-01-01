@@ -1,8 +1,8 @@
 import { pieces, type League } from './rewards'
-import { Gavel, Hand, Armchair, Cat, Flag, Sparkles } from 'lucide-react'
+import { Gavel, Hand, Armchair, Cat, Flag, Sparkles, Zap, Orbit } from 'lucide-react'
 function Emblem({ id }: { id: number }) {
   const item = pieces[id - 1]
-  const Icon = [Gavel, Hand, Armchair, Cat, Flag, Sparkles][item.slot]
+  const Icon = [Gavel, Hand, Armchair, Cat, Flag, Sparkles, Zap, Orbit][item.slot]
   return <Icon color={item.color} size="65%" />
 }
 import { useState, useEffect, useRef, type CSSProperties } from 'react'
@@ -135,10 +135,12 @@ function Countdown({ day, refresh }: { day: number; refresh: () => void }) {
   )
 }
 export function Vault({
+  initialTab = 0,
   account: a,
   signIn,
   reduced,
 }: {
+  initialTab?: number
   account: ReturnType<typeof useAccount>
   signIn: () => void
   reduced: boolean
@@ -148,7 +150,7 @@ export function Vault({
   const [section, view] = useState('')
   const [confirmSale, selling] = useState(false)
   const finds = Object.keys(w.loot).map(Number)
-  const [tab, open] = useState(0)
+  const [tab, open] = useState(initialTab)
   const [busy, wait] = useState(!!a.profile)
   const [error, fail] = useState('')
   const [prize, show] = useState<Reward>()
@@ -506,7 +508,11 @@ export function Vault({
               <h4>
                 Limited edition<span>{month} UTC</span>
               </h4>
-              <div className="relic-grid">{card(limited(w.season))}</div>
+              <div className="relic-grid">
+                {card(limited(w.season))}
+                {card(15)}
+                {card(16)}
+              </div>
               <h4>
                 Workshop<span>{w.materials} shards</span>
               </h4>
@@ -538,6 +544,14 @@ export function Vault({
           ))}
         {tab === 2 && (
           <>
+            <h4>Daily streak · {w.vault.streak ?? 0}/7</h4>
+            <button
+              className="case5"
+              disabled={busy || w.vault.lastLogin === w.day}
+              onClick={() => act('login6')}
+            >
+              {w.vault.lastLogin === w.day ? 'Collected' : 'Claim'}
+            </button>
             <h4>
               Lucky wheel
               <Countdown day={w.day} refresh={() => act('wallet')} />

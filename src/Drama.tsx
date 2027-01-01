@@ -28,7 +28,7 @@ export function Market({ s, send, ranked }: Props & { ranked: boolean }) {
           Borrow $500 · repay $850
         </button>
       )}
-      {!ranked && !sudden(s) && !over && !s.online?.ready[0] && (
+      {!ranked && s.mode !== '1v1 Duel' && !sudden(s) && !over && !s.online?.ready[0] && (
         <button onClick={() => ref.current?.showModal()}>
           <Store size={16} />
           {order ? tricks[order.kind].name : 'Black market'}
@@ -112,27 +112,30 @@ export function TableFX({ s }: { s: State }) {
         )}
       </div>
       <div className="shadow-table" aria-hidden="true">
-        {[1, 2, 3].map((i) => {
-          const leads = i === s.leader
-          const bluffs = s.chat.at(-1)?.seat === i
-          const nervous = (heavy && leads) || bluffs
-          return (
-            <div
-              key={i}
-              className={
-                'figure ' +
-                (leads ? 'lean ' : '') +
-                (nervous ? 'nervous ' : '') +
-                (s.passed[i] ? 'folded' : '')
-              }
-            >
-              <div className="coat" />
-              <Look value={s.looks[i]} />
-              <div className="hands" />
-              {nervous && <i />}
-            </div>
-          )
-        })}
+        {s.looks
+          .map((_, i) => i)
+          .slice(1, 4)
+          .map((i) => {
+            const leads = i === s.leader
+            const bluffs = s.chat.at(-1)?.seat === i
+            const nervous = (heavy && leads) || bluffs
+            return (
+              <div
+                key={i}
+                className={
+                  'figure ' +
+                  (leads ? 'lean ' : '') +
+                  (nervous ? 'nervous ' : '') +
+                  (s.passed[i] ? 'folded' : '')
+                }
+              >
+                <div className="coat" />
+                <Look value={s.looks[i]} />
+                <div className="hands" />
+                {nervous && <i />}
+              </div>
+            )
+          })}
       </div>
       {r && (
         <div key={s.round + '-' + r.seat + '-' + r.id} className="emote">
@@ -181,7 +184,12 @@ export function useDrama(s: State, enabled: boolean) {
                 ? 'Break even.'
                 : 'A steal for ' + label(s, s.leader) + '!'
     }
-    if (language === 'sr' && line) {
+    let personality = s.house?.voice ?? 0
+    try {
+      if (s.house?.voice === undefined) personality = Number(localStorage.getItem('auction.silas') ?? 0)
+    } catch {}
+    const sr = language === 'sr' || personality === 5
+    if (sr && line) {
       const name = s.leader === null ? '' : label(s, s.leader)
       if (s.phase === 'BIDDING') line = name + ' nudi ' + s.price + ' dolara!'
       else {
@@ -203,18 +211,31 @@ export function useDrama(s: State, enabled: boolean) {
           award.winners.map((i) => label(s, i)).join(', ')
     }
     if (!line) return
+    const quips = sr
+      ? [
+          '',
+          'Bravo, genije.',
+          'Novčanik traži odmor.',
+          'Porodica sve pamti.',
+          'Tvoja duša je sledeća.',
+          'Kume, šta uradi?',
+        ]
+      : ['', 'Genius.', 'Your wallet needs a holiday.', 'The family remembers.', 'Your soul is next.', '']
+    if (s.opened && s.leader !== null && result(s).net < 0) line += ' ' + quips[personality]
+    if (s.phase === 'REVEAL' && s.opened && s.passed[0] && (s.awards?.[0][3] ?? 0) >= 3)
+      line += sr ? ' Opet odustaješ?' : ' Another pass?'
     const phrase = new SpeechSynthesisUtterance(line)
     const voice = window.speechSynthesis
       .getVoices()
       .find(
         (v) =>
-          v.lang.startsWith(language) &&
-          (language === 'sr' || /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name)),
+          v.lang.startsWith(sr ? 'sr' : 'en') &&
+          (sr || /daniel|arthur|george|ryan|alex|aaron|david/i.test(v.name)),
       )
     if (voice) phrase.voice = voice
-    phrase.lang = voice?.lang ?? (language === 'sr' ? 'sr-RS' : 'en-US')
-    phrase.pitch = 0.9
-    phrase.rate = 1.1
+    phrase.lang = voice?.lang ?? (sr ? 'sr-RS' : 'en-US')
+    phrase.pitch = [0.9, 1.2, 1.4, 0.7, 0.46, 0.97][personality] ?? 1
+    phrase.rate = [1.1, 1.35, 1.23, 0.92, 0.77, 1.05][personality] ?? 1
     phrase.volume = audio.volume
     const t = setTimeout(() => window.speechSynthesis.speak(phrase), s.opened ? 510 : 20)
     return () => {

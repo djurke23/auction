@@ -149,6 +149,13 @@ export function DuoVoice({ game, post }: { game: State; post: Post }) {
   const speakers = peers
     .filter((i) => states[i] === 'Speaking')
     .map((i) => game.online!.names[game.online!.seats.indexOf(i)])
+  useEffect(() => {
+    const send = (seats: number[]) => window.dispatchEvent(new CustomEvent('speaking6', { detail: seats }))
+    send(peers.filter((i) => states[i] === 'Speaking').map((i) => game.online!.seats.indexOf(i)))
+    return () => {
+      send([])
+    }
+  }, [states, stream])
   function stop() {
     token.current++
     mic.current?.getTracks().forEach((t) => t.stop())

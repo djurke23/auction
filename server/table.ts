@@ -341,6 +341,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
     me.seen = now
     const before = room.game
     room.advance(now)
+    if (room.changed) dirty = true
     const g = room.game
     // Clock-only polls can be projected from the most recent saved move.
     if (
@@ -356,9 +357,14 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
       if (action.type === 'LEAVE') {
         room.remove(me.seat, now)
         players.splice(players.indexOf(me), 1)
-      } else if (!data.pool || !['RESTART', 'TOGGLE', 'BEGIN', 'VOTE', 'PARTY', 'BUY'].includes(action.type))
+      } else if (
+        !data.pool ||
+        !['RESTART', 'TOGGLE', 'BEGIN', 'VOTE', 'PARTY', 'BUY', 'SIX', 'HOST', 'KICK'].includes(action.type)
+      )
         room.act(me.seat, action, now)
     }
+    for (let k = players.length - 1; k >= 0; k--)
+      if (!room.members.some((m) => m.seat === players[k].seat)) players.splice(k, 1)
     if (data.solo && !room.game && players.length) room.startSolo(now)
     const current = room.game
     const finished = current?.phase === 'GAME_OVER' && initial?.phase !== 'GAME_OVER'
@@ -450,6 +456,8 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
         if (current && (finished || delta !== undefined)) {
           const entry = {
             mode: current.mode,
+            marks: current.awards?.[player.seat],
+            stolen: current.stolen?.[player.seat],
             win: reward(current, player.seat).wins,
             venue: current.venue,
             names: data.room.labels,
@@ -537,7 +545,7 @@ export async function table(db: DB, packet: Packet, owner = ''): Promise<Frame> 
                 day,
                 r.games,
                 day,
-                r.won,
+                event.recipient === undefined ? r.won : Number(!r.games && event.recipient === player.seat),
                 ...paths.flatMap((path) => [path, path]),
                 player.owner,
                 player.ticket,

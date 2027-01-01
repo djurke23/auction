@@ -8,8 +8,14 @@ import type { Tool } from './game'
 type StageProps = Pose & { scanIcon?: string; index: number; tool: Tool | null }
 export const Stage = memo(function Stage(props: StageProps) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const [speaking, voice] = useState<number[]>([])
+  useEffect(() => {
+    const receive = (e: Event) => voice((e as CustomEvent<number[]>).detail)
+    window.addEventListener('speaking6', receive)
+    return () => window.removeEventListener('speaking6', receive)
+  }, [])
   const pose = useRef(props)
-  pose.current = props
+  pose.current = { ...props, speaking }
   const [fallback, setFallback] = useState(false)
   useEffect(() => {
     const canvas = ref.current!
